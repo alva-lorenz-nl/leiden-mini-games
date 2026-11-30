@@ -44,10 +44,32 @@ const S = {
   seenEv:[],                    // 本周目已看过的事件 id（重启清空）
   milestones:[],                // 已触发的里程碑 id（跨周目保留）
   introSeen:false,              // 是否看过初次开场剧情
+  guideDone:false,              // 是否已结束一周目新手教程
 };
 
 /* ---------- 工具 ---------- */
 const $ = id => document.getElementById(id);
+
+/* ---------- 运行报错记录（供 Bug 诊断包使用） ---------- */
+const DIAG_ERRORS = [];
+function recordDiagError(kind, msg, src, line, col){
+  DIAG_ERRORS.push({
+    t: new Date().toISOString(),
+    kind: String(kind || 'error'),
+    msg: String(msg || ''),
+    src: src ? String(src).slice(-80) : '',
+    line: line || 0,
+    col: col || 0
+  });
+  if(DIAG_ERRORS.length > 15) DIAG_ERRORS.shift();
+}
+window.addEventListener('error', e => {
+  recordDiagError('error', e.message || String(e.error || ''), e.filename, e.lineno, e.colno);
+});
+window.addEventListener('unhandledrejection', e => {
+  const r = e.reason;
+  recordDiagError('promise', r && r.stack ? String(r.stack).slice(0, 240) : String(r || ''));
+});
 
 const UNITS = [[1e20,'垓'],[1e16,'京'],[1e12,'兆'],[1e8,'亿'],[1e4,'万']];
 function fmt(n){
@@ -294,10 +316,19 @@ function buyCat(id, auto){
   if(u.max && clv(id) >= u.max) return;
   const c = catPrice(u);
   if(S.cat.ip < c) return;
+  const prevTier = typeof catWorldTier === 'function' ? catWorldTier() : -1;
   S.cat.ip -= c;
   S.cat.lv[id] = clv(id) + 1;
   if(!auto) S.taps += 1;
-  renderCat(); updateCat(); drawCatWorld(); save();
+  const catOpen = $('catView') && $('catView').classList.contains('on');
+  if(catOpen){
+    if(!catRefs.length) renderCat();
+    else updateCat();
+    if(!auto || (typeof catWorldTier === 'function' && catWorldTier() !== prevTier)){
+      drawCatWorld();
+    }
+  }
+  if(!auto) save();
 }
 
 /* ---------- 周目 / 上限 / 碎片 ---------- */
@@ -402,9 +433,9 @@ function buy(id, singleOnly, isAuto){
   S.ip -= c;
   S.lv[id] = lv(id) + n;
   if(!isAuto) S.taps += 1;
-  renderShop();
+  updateShop();
   renderSceneCaption();
-  save();
+  if(!isAuto) save();
   return true;
 }
 
@@ -477,6 +508,7 @@ function load(){
     if(Array.isArray(d.seenEv)) S.seenEv = d.seenEv;
     if(Array.isArray(d.milestones)) S.milestones = d.milestones;
     S.introSeen = (typeof d.introSeen === 'boolean') ? d.introSeen : true;
+    S.guideDone = (typeof d.guideDone === 'boolean') ? d.guideDone : (S.cycle > 1 || S.seenBad);
     if(d.cat && typeof d.cat === 'object') S.cat = d.cat;
     if(typeof d.cycle !== 'number'){          // 旧存档迁移：当作第 1 周目，计时从现在起
       S.cycle = 1;
@@ -486,7 +518,6 @@ function load(){
     if(d.lv && typeof d.lv === 'object') S.lv = d.lv;
     if(d.tree && typeof d.tree === 'object') S.tree = d.tree;
     if(Array.isArray(d.items)) S.items = d.items;
-    if(Array.isArray(d.ach)) S.ach = d.ach;
     if(Array.isArray(d.log)) S.log = d.log.slice(0,300);
     if(Array.isArray(d.evLog)) S.evLog = d.evLog.slice(0,300);
     if(Array.isArray(d.buffs)) S.buffs = d.buffs.filter(b=>b && b.until > now());
@@ -520,11 +551,16 @@ function offline(){
   const r = rate();
   if(r <= 0) return;
   const eff = offlineEff();
-  const got = r * dt * eff;
+  const room = Math.max(0, S.capRun - S.ip);
+  if(room <= 0) return;
+  const rawGot = r * dt * eff;
+  const got = Math.min(rawGot, room);
+  if(got <= 0) return;
   gain(got);
   addStab(-dt * 0.002); // 无人值守，稳定性略降
+  const capNote = rawGot > room ? '（已装满本轮上限）' : '';
   log('离开了 ' + Math.round(dt/60) + ' 分钟，屋子自己跑了 ' + fmt(got) +
-      ' 能量（' + Math.round(eff*100) + '% 效率）。', 'hot');
+      ' 能量（' + Math.round(eff*100) + '% 效率）' + capNote + '。', 'hot');
 }
 
 /* 小猫离线：猫不会因为屋子空了就停下。
@@ -557,7 +593,7 @@ function renderShop(){
     d.className = 'sec'; d.textContent = title;
     box.appendChild(d);
   }
-  function addRow(u, kind){
+  function addRow(u, kind, idx){
     const row = document.createElement('div');
     row.className = 'row';
     const info = document.createElement('div');
@@ -578,17 +614,17 @@ function renderShop(){
     btn.onclick = () => buy(u.id);
     row.append(info, btn);
     box.appendChild(row);
-    shopRefs.push({u, row, btn, nm, em, ds, kind});
+    shopRefs.push({u, idx, row, btn, nm, em, ds, kind});
   }
 
   const g = shopGroup;
   if(g === 'all' || g === 'her'){
     addSection('赫尔曼 · 机构与演算');
-    for(const u of HER) addRow(u,'her');
+    HER.forEach((u, idx) => addRow(u, 'her', idx));
   }
   if(g === 'all' || g === 'alv'){
     addSection('阿尔瓦 · 传热与稳定');
-    for(const u of ALV) addRow(u,'alv');
+    ALV.forEach((u, idx) => addRow(u, 'alv', idx));
   }
   if(g === 'all' || g === 'cat'){
     if(g === 'cat' && S.cat){
@@ -600,16 +636,34 @@ function renderShop(){
       box.appendChild(er);
     }
     addSection('小猫 · 全局加成');
-    for(const u of CAT) addRow(u,'cat');
+    CAT.forEach((u, idx) => addRow(u, 'cat', idx));
   }
+
+  const emptyHint = document.createElement('div');
+  emptyHint.className = 'foot';
+  emptyHint.id = 'shopEmptyHint';
+  emptyHint.style.display = 'none';
+  box.appendChild(emptyHint);
 
   updateShop();
 }
 
+function isShopItemVisible(u, idx, kind){
+  if(lv(u.id) > 0) return true;
+  if((kind === 'her' || kind === 'alv') && idx === 0) return true;
+  const peak = Math.max(S.ip, S.run);
+  return peak >= u.cost * 0.2;
+}
+
 function updateShop(){
   updateFinal();
+  let visCount = 0;
   for(const r of shopRefs){
     const u = r.u, L = lv(u.id);
+    const vis = isShopItemVisible(u, r.idx, r.kind);
+    r.row.style.display = vis ? '' : 'none';
+    if(!vis) continue;
+    visCount++;
     const bi = bulkInfo(u);
     const maxed = bi.maxed;
     r.btn.querySelector('span').textContent = maxed ? '已满级' : fmt(bi.cost);
@@ -627,6 +681,17 @@ function updateShop(){
       } else {
         r.ds.innerHTML = u.desc + ' <span class="up" style="white-space:nowrap">×' + u.val + '</span>';
       }
+    }
+  }
+  const eh = $('shopEmptyHint');
+  if(eh){
+    if(visCount === 0){
+      eh.style.display = '';
+      eh.textContent = shopGroup === 'cat'
+        ? '屋里还安静着，等能量再攒多些，小猫就会挑好自己的位置。'
+        : '等能量再攒多些，更多设备会陆续出现。';
+    } else {
+      eh.style.display = 'none';
     }
   }
 }
@@ -719,11 +784,19 @@ function renderShelf(){
     tx.append(tn, td); d.append(ico, tx); box.appendChild(d);
   }
 
-  const got = ITEMS.filter(it => S.items.indexOf(it.id) >= 0).length;
+  const visibleGroups = SHELF_GROUP.filter(g => {
+    if(g.k === 'nights') return isReTabUnlocked();
+    if(g.k === 'cat') return !!(S.cat || S.hiddenCatReady || canUnlockCat());
+    if(g.k === 'bt') return (S.breakthrough || 0) > 0;
+    return true;
+  });
+  let got = 0, visTotal = 0;
 
-  for(const g of SHELF_GROUP){
+  for(const g of visibleGroups){
     const list = ITEMS.filter(it => it.kind === g.k);
     if(!list.length) continue;
+    visTotal += list.length;
+    got += list.filter(it => S.items.indexOf(it.id) >= 0).length;
     const n = list.filter(it => S.items.indexOf(it.id) >= 0).length;
 
     const head = document.createElement('div');
@@ -778,7 +851,7 @@ function renderShelf(){
   foot.className = 'sec';
   foot.style.marginTop = '14px';
   foot.style.textAlign = 'center';
-  foot.textContent = '共 ' + got + ' / ' + ITEMS.length;
+  foot.textContent = '共 ' + got + ' / ' + visTotal;
   box.appendChild(foot);
 }
 
@@ -825,7 +898,8 @@ function renderRebirth(){
               '两项均达标并跑满本轮后，在工位点击「尝试启动永动轮」即可迎来好结局。</div>';
     }
   }
-  $('reInfo').innerHTML = info;
+  const reInfoEl = $('reInfo');
+  if(reInfoEl.innerHTML !== info) reInfoEl.innerHTML = info;
 
   const btn = $('reBtn');
   btn.style.display = (S.seenBad && !S.challenge) ? '' : 'none';
@@ -837,7 +911,7 @@ function renderRebirth(){
   if(cg) cg.style.display = canUnlockCat() ? '' : 'none';
   const ch = $('catHidden');
   if(ch) ch.style.display = canUnlockCatHidden() ? '' : 'none';
-  renderFragTree();
+  updateFragTree();
 }
 
 function treeEffectText(u, L){
@@ -861,18 +935,15 @@ function treeEffectText(u, L){
   return '';
 }
 
+let fragTreeRefs = [];
 function renderFragTree(){
   const box = $('fragTreeList');
   if(!box || typeof FRAG_TREE === 'undefined') return;
   box.replaceChildren();
+  fragTreeRefs = [];
   for(const u of FRAG_TREE){
-    const L = tlv(u.id);
-    const unlocked = isTreeUnlocked(u);
-    const maxed = u.max > 0 && L >= u.max;
-    const cost = treePrice(u);
-
     const card = document.createElement('div');
-    card.className = 'ftree-node' + (maxed ? ' max' : '') + (!unlocked ? ' locked' : '');
+    card.className = 'ftree-node';
 
     const info = document.createElement('div');
     info.className = 'finfo';
@@ -891,26 +962,50 @@ function renderFragTree(){
 
     const eff = document.createElement('div');
     eff.className = 'feff';
-    eff.textContent = unlocked ? treeEffectText(u, L) : '需先将上方四项主线底稿全部点满后解锁';
 
     info.append(nm, ds, eff);
 
     const btn = document.createElement('button');
     btn.className = 'fbuy';
-    if(!unlocked){
-      btn.innerHTML = '<span>未解锁</span><small>需主线全满</small>';
-      btn.disabled = true;
-    } else if(maxed){
-      btn.innerHTML = '<span>已满级</span><small>Lv.' + L + '/' + u.max + '</small>';
-      btn.disabled = true;
-    } else {
-      btn.innerHTML = '<span>' + fmt(cost) + ' 碎片</span><small>Lv.' + L + (u.max > 0 ? '/' + u.max : '') + '</small>';
-      btn.disabled = S.frag < cost;
-      btn.onclick = () => buyTree(u.id);
-    }
+    const btnMain = document.createElement('span');
+    const btnSub = document.createElement('small');
+    btn.append(btnMain, btnSub);
+    btn.onclick = () => buyTree(u.id);
 
     card.append(info, btn);
     box.appendChild(card);
+    fragTreeRefs.push({u, card, eff, btn, btnMain, btnSub});
+  }
+  updateFragTree();
+}
+function updateFragTree(){
+  if(typeof FRAG_TREE === 'undefined') return;
+  if(!fragTreeRefs.length){ renderFragTree(); return; }
+  for(const r of fragTreeRefs){
+    const u = r.u;
+    const L = tlv(u.id);
+    const unlocked = isTreeUnlocked(u);
+    const maxed = u.max > 0 && L >= u.max;
+    const cost = treePrice(u);
+
+    r.card.classList.toggle('max', maxed);
+    r.card.classList.toggle('locked', !unlocked);
+    const effTxt = unlocked ? treeEffectText(u, L) : '需先将上方四项主线底稿全部点满后解锁';
+    if(r.eff.textContent !== effTxt) r.eff.textContent = effTxt;
+
+    if(!unlocked){
+      r.btnMain.textContent = '未解锁';
+      r.btnSub.textContent = '需主线全满';
+      r.btn.disabled = true;
+    } else if(maxed){
+      r.btnMain.textContent = '已满级';
+      r.btnSub.textContent = 'Lv.' + L + '/' + u.max;
+      r.btn.disabled = true;
+    } else {
+      r.btnMain.textContent = fmt(cost) + ' 碎片';
+      r.btnSub.textContent = 'Lv.' + L + (u.max > 0 ? '/' + u.max : '');
+      r.btn.disabled = S.frag < cost;
+    }
   }
 }
 
@@ -924,7 +1019,7 @@ function renderCat(){
   if(!box || !S.cat) return;
   box.replaceChildren();
   catRefs = [];
-  for(const u of CATSUB){
+  CATSUB.forEach((u, idx) => {
     const row = document.createElement('div');
     row.className = 'row';
     const info = document.createElement('div');
@@ -942,11 +1037,14 @@ function renderCat(){
     info.append(nm, ds);
     const btn = document.createElement('button');
     btn.className = 'buy';
+    const btnCost = document.createElement('span');
+    const btnLv = document.createElement('small');
+    btn.append(btnCost, btnLv);
     btn.onclick = () => buyCat(u.id);
     row.append(info, btn);
     box.appendChild(row);
-    catRefs.push({u, row, btn, em, titleSpan, ds});
-  }
+    catRefs.push({u, idx, row, btn, btnCost, btnLv, em, titleSpan, ds});
+  });
   updateCat();
 }
 
@@ -957,10 +1055,14 @@ function updateCat(){
   $('catLine').innerHTML = '每秒 <b>' + fmt(catRate()) + '</b> · 累计 ' + fmt(S.cat.total) +
     ' · 主线产出 +' + (3 * clv('c13')) + '% · 储存 ×' + Math.pow(sm, clv('c11')).toFixed(2) +
     '<br>主线离线：' + offlineCapH() + ' 小时 · ' + Math.round(offlineEff()*100) + '% 效率';
+  const catPeak = Math.max(S.cat.ip || 0, S.cat.total || 0);
   for(const r of catRefs){
     const u = r.u, L = clv(u.id), c = catPrice(u), maxed = !!u.max && L >= u.max;
-    r.btn.innerHTML = '<span>' + (maxed ? '已满' : fmt(c)) + '</span><small>Lv.' + L +
-      (u.max ? '/' + u.max : '') + '</small>';
+    const catVis = L > 0 || r.idx === 0 || catPeak >= u.cost * (u.util ? 0.15 : 0.2);
+    r.row.style.display = catVis ? '' : 'none';
+    if(!catVis) continue;
+    r.btnCost.textContent = maxed ? '已满' : fmt(c);
+    r.btnLv.textContent = 'Lv.' + L + (u.max ? '/' + u.max : '');
     r.btn.disabled = maxed || S.cat.ip < c;
     r.row.classList.toggle('max', maxed);
     if(u.id === 'c11'){
@@ -1008,10 +1110,25 @@ function renderSet(){
     ? '快照：碎片 ' + sn.frag + ' · 小猫 ' + n + ' 级 · 主线从第一夜重来'
     : '主线和碎片重来一次，小猫进度保留') + '</small>';
 }
-function openSet(){ $('setView').classList.add('on'); document.body.style.overflow = 'hidden'; renderSet(); }
-function closeSet(){ $('setView').classList.remove('on'); document.body.style.overflow = ''; }
-function openHelp(){ $('helpView').classList.add('on'); document.body.style.overflow = 'hidden'; }
-function closeHelp(){ $('helpView').classList.remove('on'); document.body.style.overflow = ''; }
+function syncBodyScroll(){
+  const anyOn = ['setView', 'helpView', 'changelogView', 'catView'].some(id => {
+    const el = $(id);
+    return el && el.classList.contains('on');
+  });
+  document.body.style.overflow = anyOn ? 'hidden' : '';
+}
+function updateHelpVisibility(){
+  const reOk = isReTabUnlocked();
+  const catOk = !!(S.cat || S.hiddenCatReady || canUnlockCat());
+  for(const el of document.querySelectorAll('#helpView [data-unlock]')){
+    const need = el.dataset.unlock;
+    el.style.display = (need === 're' ? reOk : need === 'cat' ? catOk : true) ? '' : 'none';
+  }
+}
+function openSet(){ $('setView').classList.add('on'); syncBodyScroll(); renderSet(); }
+function closeSet(){ $('setView').classList.remove('on'); syncBodyScroll(); }
+function openHelp(){ updateHelpVisibility(); $('helpView').classList.add('on'); syncBodyScroll(); }
+function closeHelp(){ $('helpView').classList.remove('on'); syncBodyScroll(); }
 
 /* ---------- 更新日志与版本提醒 ---------- */
 const VER_KEY = 'lab_seen_ver';
@@ -1066,20 +1183,22 @@ function openChangelog(){
   renderChangelog();
   markChangelogSeen();
   if($('changelogView')) $('changelogView').classList.add('on');
-  document.body.style.overflow = 'hidden';
+  syncBodyScroll();
 }
 function closeChangelog(){
   if($('changelogView')) $('changelogView').classList.remove('on');
-  if(!$('setView').classList.contains('on')) document.body.style.overflow = '';
+  syncBodyScroll();
 }
 
 function exportSave(){
   try{
     const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    a.href = url;
     a.download = 'lab_idle_' + new Date().toISOString().slice(0, 10) + '.json';
     document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast('已导出存档');
   }catch(e){ toast('导出失败'); }
 }
@@ -1141,13 +1260,94 @@ function pasteSaveCode(){
   }catch(e){ toast('存档码无效或已损坏'); }
 }
 
+function buildDiagBundle(){
+  save();
+  let saveCode = '';
+  try{
+    saveCode = btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  }catch(e){ saveCode = '[encode_failed]'; }
+
+  let seenVer = null, hasSnap = false;
+  try{
+    seenVer = localStorage.getItem(VER_KEY);
+    hasSnap = !!localStorage.getItem(SNAP_KEY);
+  }catch(e){}
+
+  const report = {
+    meta: {
+      appVersion: typeof APP_VERSION !== 'undefined' ? APP_VERSION : 'unknown',
+      seenVer,
+      exportedAt: new Date().toISOString(),
+      theme: document.documentElement.getAttribute('data-theme') || 'night',
+      viewport: window.innerWidth + 'x' + window.innerHeight + '@' + (window.devicePixelRatio || 1),
+      ua: navigator.userAgent,
+      hasSnapshot: hasSnap
+    },
+    cycleState: {
+      cycle: S.cycle,
+      nights: S.nights,
+      cycleAt: S.cycleAt,
+      cycleMin: Number(cycleMinutes().toFixed(2)),
+      lastCycleMin: Number((S.lastCycleMin || 0).toFixed(2)),
+      fx: S.fx,
+      route: S.route,
+      seenBad: S.seenBad,
+      endingDone: S.endingDone,
+      breakthrough: S.breakthrough,
+      scene: S.scene,
+      hiddenCat: S.hiddenCat,
+      hiddenCatReady: S.hiddenCatReady,
+      challenge: S.challenge,
+      challengeReady: S.challengeReady,
+      restorePending: S.restorePending,
+      evtOpen: S.evtOpen,
+      cardQueueLen: typeof cardQueue !== 'undefined' ? cardQueue.length : 0,
+      cardFinale: typeof cardFinale !== 'undefined' ? cardFinale : false
+    },
+    economy: {
+      ip: S.ip,
+      run: S.run,
+      all: S.all,
+      capRun: S.capRun,
+      storageMax: storageMax(),
+      atCap: atCap(),
+      reachedCap: reachedCap(),
+      rate: rate(),
+      stab: Number(S.stab.toFixed(2)),
+      coolRatio: Number(coolRatio().toFixed(3)),
+      frag: S.frag,
+      fragGainNow: fragGain(),
+      tree: S.tree,
+      lv: S.lv,
+      cat: S.cat ? { ip: S.cat.ip, total: S.cat.total, lv: S.cat.lv } : null
+    },
+    recentLogs: (S.log || []).slice(0, 25).map(e => ({
+      t: new Date(e.t).toISOString(),
+      text: e.text
+    })),
+    errors: DIAG_ERRORS.slice(),
+    saveCode
+  };
+  return '=== 永动轮实验室 Bug 诊断包 ===\n' + JSON.stringify(report, null, 2);
+}
+
+function copyDiagBundle(){
+  try{
+    const text = buildDiagBundle();
+    copyText(text, '已复制 Bug 诊断包，可直接粘贴到邮件反馈');
+  }catch(e){
+    recordDiagError('diag', e && e.message ? e.message : String(e));
+    toast('生成诊断包失败');
+  }
+}
+
 /* 开始挑战：进入前先整份存快照，主线归零 */
 function startChallenge(){
   if(S.challenge || !S.challengeReady) return;
   if(!confirm('进入挑战模式？\n\n主线会被清空，碎片和小猫保持你现在的进度。\n这一局里不要碰永动轮，也不要结束这一夜，直到小猫把所有人送上好结局。\n\n通关后会把现在的存档原样盖回来。')) return;
+  saveSnapshot();               // 先将当前完整存档进快照，避免覆盖丢失通关后新攒的碎片
   const sn = S.snapshot;
   if(sn) S.frag = sn.frag || 0;
-  saveSnapshot();               // 整份存档进快照
   S.challenge = true;
   S.restorePending = true;
   resetRun();
@@ -1160,12 +1360,12 @@ function startChallenge(){
 function openCatView(){
   if(!S.cat) return;
   $('catView').classList.add('on');
-  document.body.style.overflow = 'hidden';
+  syncBodyScroll();
   renderCat(); drawCatWorld();
 }
 function closeCatView(){
   $('catView').classList.remove('on');
-  document.body.style.overflow = '';
+  syncBodyScroll();
 }
 
 /* 解锁：第 10 周目起（也就是重置过 9 次之后），在「结束这一夜」界面里出现。
@@ -1303,8 +1503,11 @@ function checkMilestones(){
    主循环
    ============================================================ */
 let lastT = performance.now();
-let acc = 0, uiAcc = 0;
-let paintedScene = -1;
+let acc = 0, uiAcc = 0, metaCheckAcc = 1.0;
+let paintedScene = -1, paintedDetailBucket = -1;
+function sceneDetailBucket(){
+  return typeof sceneDetail === 'function' ? Math.floor(sceneDetail() * 20) : 0;
+}
 
 function tick(dt){
   syncCap();   // 储存上限跟着散热比 / 碎片实时走
@@ -1343,28 +1546,31 @@ function tick(dt){
   // 技能冷却
   for(const k in S.cd) if(S.cd[k] > 0) S.cd[k] = Math.max(0, S.cd[k] - dt);
 
-  // 成就：按行为累计，只在达标那一刻喊一声
-  if(S.nights >= 20)  awardAch('nights20');
-  if(S.nights >= 40)  awardAch('nights40');
-  if(S.taps >= 1000) awardAch('tap1000');
-  if(SHELF_CAT_N() >= 40) awardAch('cat40');
-  if(S.secs >= 86400) awardAch('pole');
-  if(S.secs >= 259200) awardAch('weekly');
-  if(S.secs >= 604800) awardAch('month');
-  if(clv('c12') >= 3) awardAch('auto3');
-  if(S.seenBad) awardAch('paris1775');
-  if(shelfValue('her') >= 60) awardAch('davinci');
-  if(S.secs >= 10800) awardAch('orffyreus');
-  if(clv('c15') >= 2) awardAch('maxwell');
+  // 成就与收藏检测降频至 1Hz，避免 60fps 每帧全量扫描
+  metaCheckAcc += dt;
+  if(metaCheckAcc >= 1.0){
+    metaCheckAcc = 0;
+    if(S.nights >= 20)  awardAch('nights20');
+    if(S.nights >= 40)  awardAch('nights40');
+    if(S.taps >= 1000) awardAch('tap1000');
+    if(SHELF_CAT_N() >= 40) awardAch('cat40');
+    if(S.secs >= 86400) awardAch('pole');
+    if(S.secs >= 259200) awardAch('weekly');
+    if(S.secs >= 604800) awardAch('month');
+    if(clv('c12') >= 3) awardAch('auto3');
+    if(S.seenBad) awardAch('paris1775');
+    if(shelfValue('her') >= 60) awardAch('davinci');
+    if(S.secs >= 10800) awardAch('orffyreus');
+    if(clv('c15') >= 2) awardAch('maxwell');
 
-  // 收藏解锁：按行为累计，不只按能量
-  for(const it of ITEMS){
-    if(S.items.includes(it.id)) continue;
-    if(shelfValue(it.kind) >= it.need){
-      S.items.push(it.id);
-      log('收藏室多了一件东西：' + it.name, 'hot');
-      toast('解锁 · ' + it.name);
-      renderShelf();
+    for(const it of ITEMS){
+      if(S.items.includes(it.id)) continue;
+      if(shelfValue(it.kind) >= it.need){
+        S.items.push(it.id);
+        log('收藏室多了一件东西：' + it.name, 'hot');
+        toast('解锁 · ' + it.name);
+        renderShelf();
+      }
     }
   }
 
@@ -1425,7 +1631,12 @@ function renderUI(){
   }
 
   updateEndNight();
-  if(paintedScene !== S.scene){ paintedScene = S.scene; drawScene(); }
+  const db = sceneDetailBucket();
+  if(paintedScene !== S.scene || paintedDetailBucket !== db){
+    paintedScene = S.scene;
+    paintedDetailBucket = db;
+    drawScene();
+  }
   updateCapBanner();
   updateShop();
   renderSceneCaption();
@@ -1455,22 +1666,80 @@ function hasAffordableTree(){
   }
   return false;
 }
+function isReTabUnlocked(){
+  return !!(S.seenBad || S.cycle >= 2 || S.frag > 0 || S.nights > 0 ||
+            totalTreeLv() > 0 || S.cat || S.hiddenCatReady ||
+            S.challenge || S.challengeReady);
+}
 function updateTabBadges(){
   const reTab = $('tabBtnRe');
   if(!reTab) return;
-  const needAttn = hasAffordableTree() || canUnlockCat() || canUnlockCatHidden();
+  const unlocked = isReTabUnlocked();
+  reTab.style.display = unlocked ? '' : 'none';
+  if(!unlocked && $('tab-re') && $('tab-re').style.display !== 'none'){
+    switchTab('shop');
+  }
+  const needAttn = unlocked && (hasAffordableTree() || canUnlockCat() || canUnlockCatHidden());
   reTab.classList.toggle('has-dot', needAttn);
 }
 
 let dismissedGuideKey = '';
 let currentGuideKey = '';
+let guideUsedAb3 = false;
+let guideStep = 0;          // 0..4 手动/自动共用的教程页码
+let guideManual = false;    // 玩家手动翻页或从设置重开教程时为 true
+let guideInDeck = false;    // 当前展示的是否为 5 步可翻页新手教程
+const GUIDE_TOTAL = 5;
+
+function clearGuidePulses(){
+  for(const el of document.querySelectorAll('.guide-pulse')) el.classList.remove('guide-pulse');
+}
+function reopenGuide(){
+  S.guideDone = false;
+  guideStep = 0;
+  guideManual = true;
+  dismissedGuideKey = '';
+  closeSet();
+  switchTab('shop');
+  updateGuide();
+  save();
+  toast('已重新开启新手教程');
+}
+function guidePrev(){
+  guideManual = true;
+  guideStep = Math.max(0, guideStep - 1);
+  updateGuide();
+}
+function guideNext(){
+  if(guideStep < GUIDE_TOTAL - 1){
+    guideManual = true;
+    guideStep += 1;
+    updateGuide();
+  } else {
+    S.guideDone = true;
+    guideManual = false;
+    $('catGuide').style.display = 'none';
+    clearGuidePulses();
+    save();
+    toast('新手教程已收起，可在设置里随时重新开启');
+  }
+}
 function updateGuide(){
   updateTabBadges();
   const el = $('catGuide');
   const body = $('catGuideBody');
+  const nav = $('catGuideNav');
+  const prevBtn = $('catGuidePrev');
+  const nextBtn = $('catGuideNext');
+  const stepLbl = $('catGuideStep');
   if(!el || !body) return;
+  clearGuidePulses();
+  guideInDeck = false;
   const ab1 = $('ab1');
-  if(ab1) ab1.classList.remove('guide-pulse');
+  const ab3 = $('ab3');
+  const herTab = document.querySelector('#shopSub button[data-g="her"]');
+  const alvTab = document.querySelector('#shopSub button[data-g="alv"]');
+  const reTab = $('tabBtnRe');
 
   const blocking =
     S.fx || S.evtOpen ||
@@ -1538,35 +1807,53 @@ function updateGuide(){
     if(!inReTab){
       key = 'c2_frag_go';
       msg = '<b>小猫引路：</b>第一夜的准备还撑不住永动轮，别难过，这不是玩错了！刚才你攒下了<b>记忆碎片</b>，快切到<b>「记忆碎片」</b>页，把记住的经验点亮成永久底稿吧。';
+      if(reTab) reTab.classList.add('guide-pulse');
     } else {
       key = 'c2_frag_buy';
       msg = '<b>小猫引路：</b>碎片攥在手里不会自己起作用——往下翻就是<b>「记忆碎片升级树」</b>：点亮<b>「旧日底稿」</b>能省去慢热开荒，点亮<b>「深井蓄能」</b>能把天花板越推越高，点亮后每夜永久生效！';
     }
   }
-  // 4. 第一周目生动多步引导（7 步，覆盖升级、过热、技能、温控、事件与收藏室）
-  else if(S.cycle === 1 && !S.seenBad){
-    if(lv('h1') === 0){
-      key = 'c1_step1';
-      msg = '<b>小猫引路 (1/7)：</b>猫用肉垫拍了拍桌上的铜踏板——先点一下<b>「踩踏板」</b>攒出第一笔能量，再去「工位 → 赫尔曼」买第一摞<b>「演算草纸」</b>，让机器先自己转起来吧。';
-      if(ab1 && S.cd.ab1 <= 0) ab1.classList.add('guide-pulse');
-    } else if(lv('h1') < 3 && shelfValue('alv') === 0){
-      key = 'c1_step2';
-      msg = '<b>小猫引路 (2/7)：</b>纸页沙沙响起来了！趁热打铁把<b>「演算草纸」</b>再多升两级，赫尔曼写起算式会越来越顺手。顺便一提，画布里的小猫也可以直接点它摸摸头哦。';
-    } else if(shelfValue('alv') === 0){
-      key = 'c1_step3';
-      msg = '<b>小猫引路 (3/7)：</b>升级了产出反而速度变慢了？不要担心，是机器过热了！攒够 <b>100 能量</b>就去找<b>「阿尔瓦」</b>升级散热系统（买第一台「恒温焊锡炉」），让屋里凉快下来吧。';
-    } else if(lv('h2') === 0 && lv('a1') === 1){
-      key = 'c1_step4';
-      msg = '<b>小猫引路 (4/7)：</b>焊锡炉一接上，屋里安稳多了，能装下的能量也变宽了！再试试画布下方的三枚小猫按钮：<b>「呼噜声」</b>能安抚过热的机器，<b>「尾巴扫纸」</b>能让两人短时间手速翻倍。';
-    } else if(lv('h2') === 0 || shelfValue('alv') < 2){
-      key = 'c1_step5';
-      msg = '<b>小猫引路 (5/7)：</b>现在可以交替给赫尔曼和阿尔瓦添置新家伙啦。留意稳定性下方的温控提示：<b>「偏热」</b>就找阿尔瓦降温，<b>「过冷」</b>就找赫尔曼加把劲，稳在<b>「刚好」</b>附近最舒服。';
-    } else if(S.battles === 0){
-      key = 'c1_step6';
-      msg = '<b>小猫引路 (6/7)：</b>等机器跑顺了，屋里时不时会冒出两个人和猫的<b>随机小插曲（事件弹窗）</b>，不同选择会带来不同收获。现在专心把工位顶部的「尝试启动永动轮」进度推到 100% 吧！';
-    } else if(S.battles === 1){
-      key = 'c1_step7';
-      msg = '<b>小猫引路 (7/7)：</b>刚才的小插曲已经帮你收进<b>「日志 → 仅看事件」</b>啦，随时能翻回来看。随着能量越攒越多，<b>「收藏室」</b>里也会悄悄多出旧物，记得偶尔点开翻翻两人的批注。';
+  // 4. 新手 5 步教程（支持自动推进 + 手动点击「上一张 / 下一张」自由翻页，也可在设置里重新开启）
+  else if(!S.guideDone && (guideManual || (S.cycle === 1 && !S.seenBad))){
+    const h1Cost = priceOf(HER[0]);
+    const a1Cost = priceOf(ALV[0]);
+    const h2Cost = priceOf(HER[1]);
+    if(!guideManual){
+      let autoStep = 0;
+      if(lv('h1') === 0) autoStep = 0;
+      else if(shelfValue('alv') === 0 && !guideUsedAb3 && S.cd.ab3 <= 0 && buffMult() <= 1.05 && S.ip < a1Cost) autoStep = 1;
+      else if(shelfValue('alv') === 0) autoStep = 2;
+      else if(lv('h2') === 0 && S.run < 600) autoStep = 3;
+      else autoStep = 4;
+      if(autoStep > guideStep) guideStep = autoStep;
+      if(guideStep === 4 && (S.run >= 3000 || S.battles >= 1)){
+        S.guideDone = true;
+      }
+    }
+    if(!S.guideDone){
+      guideInDeck = true;
+      key = 'deck_' + guideStep;
+      if(guideStep === 0){
+        msg = '<b>小猫引路 (1/5) · 开局点火：</b>先点一下<b>「踩踏板」</b>攒出第一笔能量，再去「赫尔曼」买第一摞<b>「演算草纸」</b>（' + fmt(S.ip) + ' / ' + fmt(h1Cost) + '），让机器先自己转起来吧。';
+        if(S.ip < h1Cost && ab1 && S.cd.ab1 <= 0) ab1.classList.add('guide-pulse');
+        else if(S.ip >= h1Cost && shopGroup !== 'her' && herTab) herTab.classList.add('guide-pulse');
+      } else if(guideStep === 1){
+        msg = '<b>小猫引路 (2/5) · 小猫加速：</b>点一下高亮的<b>「尾巴扫纸」</b>可开启 20 秒 ×2.5 加速，顺手多点「踩踏板」或再升一两级草纸，攒能量会快很多；稳定性偏低时可以按<b>「呼噜声」</b>回稳。';
+        if(ab3 && S.cd.ab3 <= 0) ab3.classList.add('guide-pulse');
+      } else if(guideStep === 2){
+        if(S.ip >= a1Cost && shelfValue('alv') === 0){
+          msg = '<b>小猫引路 (3/5) · 过热降温：</b>能量够啦！点开工位里的<b>「阿尔瓦」</b>页签，买下第一台<b>「恒温焊锡炉」</b>给过热的机器降温，同时还会拓宽本轮储存上限。';
+          if(shopGroup !== 'alv' && alvTab) alvTab.classList.add('guide-pulse');
+        } else {
+          msg = '<b>小猫引路 (3/5) · 过热降温：</b>升级赫尔曼会让机器发热、稳定性下降。攒够 <b>' + fmt(a1Cost) + ' 能量</b>（当前 ' + fmt(S.ip) + ' / ' + fmt(a1Cost) + '）后去<b>「阿尔瓦」</b>买第一台<b>「恒温焊锡炉」</b>降温并扩大上限。';
+          if(ab1 && S.cd.ab1 <= 0 && shelfValue('alv') === 0) ab1.classList.add('guide-pulse');
+        }
+      } else if(guideStep === 3){
+        msg = '<b>小猫引路 (4/5) · 温控平衡：</b>切回<b>「赫尔曼」</b>买第一本<b>「手稿笔记」</b>（' + fmt(S.ip) + ' / ' + fmt(h2Cost) + '）。平时留意稳定性下方的温控提示：<b>偏热找阿尔瓦、过冷找赫尔曼</b>，稳在「刚好」附近最舒服。';
+        if(S.ip >= h2Cost && lv('h2') === 0 && shopGroup !== 'her' && herTab) herTab.classList.add('guide-pulse');
+      } else {
+        msg = '<b>小猫引路 (5/5) · 探索与目标：</b>交替升级赫尔曼和阿尔瓦，把工位顶部「尝试启动永动轮」进度推到 <b>100%</b> 吧！途中的随机事件会收进「日志」，旧物会收进「收藏室」，直接点画布里的小猫还能摸猫。';
+      }
     }
   }
   // 5. 第二周目点亮第一个底稿后：交代温控与碎片关系
@@ -1585,6 +1872,14 @@ function updateGuide(){
     el.style.display = 'flex';
     el.className = 'cat-guide' + (isWarn ? ' warn' : '');
     if(body.innerHTML !== msg) body.innerHTML = msg;
+    if(nav){
+      nav.style.display = guideInDeck ? 'flex' : 'none';
+      if(guideInDeck){
+        if(prevBtn) prevBtn.disabled = guideStep <= 0;
+        if(stepLbl) stepLbl.textContent = (guideStep + 1) + ' / ' + GUIDE_TOTAL;
+        if(nextBtn) nextBtn.textContent = guideStep >= GUIDE_TOTAL - 1 ? '完成 ✓' : '下一张 ›';
+      }
+    }
   } else {
     el.style.display = 'none';
   }
@@ -1625,6 +1920,10 @@ function doAbility(k, isAuto){
   if(S.cd[k] > 0) return;
   if(!isAuto) S.taps += 1;
   if(k === 'ab1'){
+    if(S.ip >= S.capRun){
+      if(!isAuto) toast('容器已经装满啦，先花掉一点能量吧');
+      return;
+    }
     const g = Math.max(10, rate()*8);
     gain(g);
     addStab(-8);
@@ -1635,6 +1934,7 @@ function doAbility(k, isAuto){
     S.cd[k] = 40;
     if(!isAuto) toast('稳定性 +22');
   } else if(k === 'ab3'){
+    guideUsedAb3 = true;
     buff(2.5, 20);
     S.cd[k] = 70;
     if(!isAuto) toast('20 秒内产出 ×2.5');
@@ -1701,7 +2001,7 @@ function doResetNight(g, customLog){
 
 function endNight(fromEndScreen){
   const g = fragGain();
-  if(!reachedCap() || g <= 0 || !S.seenBad){
+  if(!reachedCap() || g <= 0 || (!S.seenBad && !(fromEndScreen && S.route === 'good'))){
     if(reachedCap() && g <= 0) toast('这一夜还没跑到头');
     return;
   }
@@ -1987,7 +2287,7 @@ function playGoodEnding(){
     toast('突破 · 上限提高');
     renderShop(); renderRebirth(); renderShelf();
     save();
-    if(S.restorePending) finishChallenge();
+    if(S.restorePending){ finishChallenge(); return; }
     showEndNight();
   }, true);
 }
@@ -2090,6 +2390,7 @@ function updateFinal(){
   renderShelf();
   renderLog();
   renderRebirth();
+  updateTabBadges();
 
   if(had){
     offline();
@@ -2198,9 +2499,24 @@ function updateFinal(){
   $('setClose').onclick = closeSet;
   if($('helpBtn')) $('helpBtn').onclick = openHelp;
   if($('helpClose')) $('helpClose').onclick = closeHelp;
-  if($('catGuideClose')) $('catGuideClose').onclick = () => { dismissedGuideKey = currentGuideKey; $('catGuide').style.display = 'none'; };
+  if($('catGuideClose')) $('catGuideClose').onclick = () => {
+    if(guideInDeck){
+      S.guideDone = true;
+      guideManual = false;
+      clearGuidePulses();
+      save();
+      toast('教程已收起，可在设置里重新开启');
+    } else {
+      dismissedGuideKey = currentGuideKey;
+    }
+    $('catGuide').style.display = 'none';
+  };
+  if($('catGuidePrev')) $('catGuidePrev').onclick = guidePrev;
+  if($('catGuideNext')) $('catGuideNext').onclick = guideNext;
+  if($('setReopenGuide')) $('setReopenGuide').onclick = reopenGuide;
   if($('setChangelog')) $('setChangelog').onclick = openChangelog;
   if($('changelogClose')) $('changelogClose').onclick = closeChangelog;
+  if($('setDiag')) $('setDiag').onclick = copyDiagBundle;
   if(typeof APP_VERSION !== 'undefined'){
     for(const el of document.querySelectorAll('.appVer')) el.textContent = APP_VERSION;
   }
@@ -2228,6 +2544,14 @@ function updateFinal(){
     }
     bgT = t0;
   }, 1000);
+
+  window.addEventListener('keydown', e => {
+    if(e.key !== 'Escape') return;
+    if($('changelogView') && $('changelogView').classList.contains('on')) closeChangelog();
+    else if($('setView') && $('setView').classList.contains('on')) closeSet();
+    else if($('helpView') && $('helpView').classList.contains('on')) closeHelp();
+    else if($('catView') && $('catView').classList.contains('on')) closeCatView();
+  });
 
   setInterval(save, 5000);
   window.addEventListener('beforeunload', save);

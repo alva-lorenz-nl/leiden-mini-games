@@ -56,7 +56,25 @@ const CAT_PNG = {
 };
 const CAT_H = {sit:18, loaf:16, walk:18};
 const CAT_PRELOAD = {};
-for(const k in CAT_PNG){ const im = new Image(); im.src = CAT_PNG[k]; CAT_PRELOAD[k] = im; }
+let catPreloadRedrawScheduled = false;
+function onCatSpriteLoaded(){
+  if(catPreloadRedrawScheduled) return;
+  catPreloadRedrawScheduled = true;
+  setTimeout(() => {
+    catPreloadRedrawScheduled = false;
+    if(typeof S !== 'undefined'){
+      if(typeof drawScene === 'function') drawScene();
+      const cv = document.getElementById('catView');
+      if(cv && cv.classList.contains('on') && typeof drawCatWorld === 'function') drawCatWorld();
+    }
+  }, 0);
+}
+for(const k in CAT_PNG){
+  const im = new Image();
+  im.onload = onCatSpriteLoaded;
+  im.src = CAT_PNG[k];
+  CAT_PRELOAD[k] = im;
+}
 
 function catSprite(pose, closed){
   const base = CAT_PNG[pose] ? pose : 'sit';
@@ -832,6 +850,20 @@ function drawPixelZ(g, x, y, col){
   g.fillRect((x+1)|0, (y+1)|0, 1, 1);
   g.fillRect(x|0, (y+2)|0, 3, 1);
 }
+// 预渲染灯泡柔光贴图，避免每帧创建 RadialGradient
+const BULB_GLOW_R = 40;
+const BULB_GLOW_CV = (() => {
+  const cv = document.createElement('canvas');
+  cv.width = BULB_GLOW_R * 2;
+  cv.height = BULB_GLOW_R * 2;
+  const g = cv.getContext('2d');
+  const lg = g.createRadialGradient(BULB_GLOW_R, BULB_GLOW_R, 2, BULB_GLOW_R, BULB_GLOW_R, BULB_GLOW_R);
+  lg.addColorStop(0, 'rgba(255,214,140,1)');
+  lg.addColorStop(1, 'rgba(255,214,140,0)');
+  g.fillStyle = lg;
+  g.fillRect(0, 0, cv.width, cv.height);
+  return cv;
+})();
 
 function paintScene(tms){
   sctx.clearRect(0,0,W,H);
@@ -845,8 +877,10 @@ function paintScene(tms){
       const tt = tms;
       if(tt > a.nextBlink){ a.blinkUntil = tt + 130; a.nextBlink = tt + 2200 + Math.random()*4200; }
       const closed = a.inBed ? true : (tt < a.blinkUntil);
-      const img = closed ? catImage(a.pose, true, catLit()) : a.img;
-      drawCatImg(sctx, img, a.ox, a.oy, a.inBed);
+      const img = catImage(a.pose, closed, catLit()) || a.img;
+      if(img && (img.__src !== undefined || (img.complete && img.naturalWidth))){
+        drawCatImg(sctx, img, a.ox, a.oy, a.inBed);
+      }
       // 窝在藤篮里打盹时，飘起极淡的像素 z
       if(a.inBed){
         const p = (t * 0.45) % 1;
@@ -876,17 +910,12 @@ function paintScene(tms){
       R(sctx, a.cx-3, a.cy-3, 7, 7, '#2a2420');
       R(sctx, a.cx-1, a.cy-1, 3, 3, '#55493f');
     } else if(a.type === 'bulb'){
-      // 稳定性越低，灯火闪烁越明显
+      // 稳定性越低，灯火闪烁越明显（复用预渲染光晕贴图）
       const unstable = 1 - stabNorm;
       const f = 0.82 + Math.sin(t*3.1)*(0.05 + unstable*0.18) + Math.sin(t*13)*(0.03 + unstable*0.14);
+      sctx.globalAlpha = 0.10 * Math.max(0.25, f);
+      sctx.drawImage(BULB_GLOW_CV, (a.x - BULB_GLOW_R)|0, (a.y + 3 - BULB_GLOW_R)|0);
       sctx.globalAlpha = 1;
-      glow(sctx, a.x, a.y+3, 40, 'rgba(255,214,140,'+(0.10*Math.max(0.25, f))+')', 'rgba(255,214,140,0)');
-    } else if(a.type === 'wave'){
-      for(let i=0;i<a.w;i++){
-        const v = Math.sin(t*3 + i*.8)*1.6;
-        sctx.fillStyle = '#5fe0a0';
-        sctx.fillRect(a.x+i, (a.y + Math.round(v))|0, 1, 1);
-      }
     } else if(a.type === 'needle'){
       // 围绕表盘底部轴心左右摆动，稳定性越低颤动越剧烈
       const jitter = 0.08 + (1 - stabNorm) * 0.42;
@@ -908,25 +937,6 @@ function paintScene(tms){
       }
       sctx.fillStyle = '#e8dcc8';
       sctx.fillRect(a.x-2, a.y-2, 4, 3);
-    } else if(a.type === 'led'){
-      if(a.skip) continue;
-      const on = (Math.sin(t*2 + (a.x+a.y)*0.7) > -0.3);
-      sctx.fillStyle = on ? a.c : '#16202a';
-      sctx.fillRect(a.x, a.y, 2, 2);
-    } else if(a.type === 'code'){
-      for(let i=0;i<7;i++){
-        const w = 8 + ((i*7 + Math.floor(t*1.5))%3)*5;
-        sctx.fillStyle = 'rgba(95,224,160,'+(0.55+0.3*Math.sin(t*2+i))+')';
-        sctx.fillRect(a.x, a.y+i*2, Math.min(w, a.w), 1);
-      }
-    } else if(a.type === 'win'){
-      const on = Math.sin(t*1.4 + a.x*0.3) > -0.2;
-      if(!on){ sctx.fillStyle='#222c3a'; sctx.fillRect(a.x,a.y,4,4); }
-    } else if(a.type === 'beacon'){
-      const on = Math.sin(t*2.4) > 0;
-      sctx.fillStyle = on ? '#ff5a4a' : '#5a2a26';
-      sctx.fillRect(a.x, a.y, 3, 2);
-      if(on) glow(sctx, a.x+1, a.y+1, 16, 'rgba(255,90,74,.22)', 'rgba(255,90,74,0)');
     } else if(a.type === 'steam'){
       for(let i=0;i<4;i++){
         const p = (t * 0.45 + i * 0.25) % 1;
@@ -1109,7 +1119,7 @@ function drawCatWorld(){
 
   // 猫：坐在右边箱子上
   const img = catImage('sit', false, 1);
-  if(img && img.__src !== undefined){
+  if(img && (img.__src !== undefined || (img.complete && img.naturalWidth))){
     const cx = 122, cy = 42;
     g.save();
     g.fillStyle = 'rgba(0,0,0,.22)';

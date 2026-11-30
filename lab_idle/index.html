@@ -56,7 +56,7 @@
   <div class="tabs">
     <button data-tab="shop" class="on">工位</button>
     <button data-tab="shelf">收藏室</button>
-    <button data-tab="re" id="tabBtnRe">记忆碎片</button>
+    <button data-tab="re" id="tabBtnRe" style="display:none">记忆碎片</button>
     <button data-tab="log">日志</button>
   </div>
 
@@ -135,11 +135,13 @@
       <div class="sec" id="setChSec" style="display:none">挑战</div>
       <button class="setrow" id="setChallenge" style="display:none"></button>
       <div class="sec">关于与反馈</div>
-      <button class="setrow" id="setChangelog">更新日志<small>查看近期改动记录 · 当前版本 v<span class="appVer">1.2</span></small></button>
+      <button class="setrow" id="setReopenGuide">重新开启新手教程<small>从第一步重新查看小猫引路教学，支持手动翻页</small></button>
+      <button class="setrow" id="setChangelog">更新日志<small>查看近期改动记录 · 当前版本 v<span class="appVer">2.1</span></small></button>
+      <button class="setrow" id="setDiag">复制 Bug 诊断包<small>收集版本、周目与数值状态、近期日志、报错记录及存档码，便于反馈排查</small></button>
       <button class="setrow" id="setFeedback">联系开发者 / 反馈建议<small>eleanorsch@outlook.com · 点击复制邮箱地址</small></button>
       <div class="aboutnote">
         遇到 Bug、有数值建议或想聊剧情，欢迎发邮件至 <a href="mailto:eleanorsch@outlook.com?subject=%E6%B0%B8%E5%8A%A8%E8%BD%AE%E5%AE%9E%E9%AA%8C%E5%AE%A4%E5%8F%8D%E9%A6%88">eleanorsch@outlook.com</a>。<br>
-        v<span class="appVer">1.2</span> · 《第五人格》同人二创 · 免费游玩，角色版权归原作者所有。
+        v<span class="appVer">2.1</span> · 《第五人格》同人二创 · 免费游玩，角色版权归原作者所有。
       </div>
       <div class="sec">危险</div>
       <button class="setrow danger" id="setWipe">清空全部存档<small>碎片、收藏、小猫、挑战快照全部消失</small></button>
@@ -154,11 +156,11 @@
       <button id="helpClose">← 返回</button>
     </div>
     <div class="panel helpdoc">
-      <div class="sec">零、 三步看懂怎么玩</div>
+      <div class="sec">零、 快速看懂怎么玩</div>
       <ul class="helplist">
         <li><b>第一步 · 推满这一夜</b>：交替升级<b>赫尔曼</b>和<b>阿尔瓦</b>，把工位顶部「尝试启动永动轮」的进度推到 <b>100%</b>。</li>
-        <li><b>第二步 · 换碎片、点底稿</b>：跑满后启动永动轮（或结夜）换取<b>记忆碎片</b>，去「记忆碎片」页点亮<b>永久底稿</b>，每一夜都会比上一夜更强。</li>
-        <li><b>第三步 · 扩大容量、改写结局</b>：随着周目推进会解锁<b>小猫的小鱼工厂</b>，帮实验室把储存上限一路撑大；等周目与上限达标后再启动永动轮，就能真正帮赫尔曼让它转起来。</li>
+        <li data-unlock="re"><b>第二步 · 换碎片、点底稿</b>：跑满后启动永动轮（或结夜）换取<b>记忆碎片</b>，去「记忆碎片」页点亮<b>永久底稿</b>，每一夜都会比上一夜更强。</li>
+        <li data-unlock="re"><b>第三步 · 扩大容量、改写结局</b>：随着周目推进会解锁更多帮手，帮实验室把储存上限一路撑大；等周目与上限达标后再启动永动轮，就能真正帮赫尔曼让它转起来。</li>
       </ul>
 
       <div class="sec">一、 谁会让什么上升、什么下降？</div>
@@ -177,11 +179,11 @@
         <li><b>尝试启动永动轮</b>：进度跑满 <b>100%</b> 且手里留足<b>八成储存能量</b>后即可点击。</li>
       </ul>
 
-      <div class="sec">三、 记忆碎片与小猫的小鱼工厂</div>
-      <ul class="helplist">
+      <div class="sec" data-unlock="re">三、 记忆碎片与永久底稿</div>
+      <ul class="helplist" data-unlock="re">
         <li><b>记忆碎片怎么拿</b>：跑满这一夜并结夜后获得。周目越靠后、结夜时越接近<b>「刚好」</b>，碎片就越多，与挂机时长无关。</li>
         <li><b>永久底稿怎么用</b>：碎片拿在手里不会自动生效，要去<b>「记忆碎片」</b>页花掉点亮底稿；点亮后每一夜永久生效。</li>
-        <li><b>小猫的小鱼工厂</b>：推进到一定周目后在「记忆碎片」页解锁。用独立货币<b>鱼干</b>升级：先买上面的地盘攒鱼干，再买下面的功能项——<b>「囤货」</b>让主线储存上限 <b>↑上升</b>，<b>「带回来的」</b>让主线产出 <b>↑上升</b>，<b>「留一盏灯 / 按时回来」</b>让离线收益 <b>↑上升</b>。</li>
+        <li data-unlock="cat"><b>小猫的小鱼工厂</b>：用独立货币<b>鱼干</b>升级——先买上面的地盘攒鱼干，再买下面的功能项：<b>「囤货」</b>让主线储存上限 <b>↑上升</b>，<b>「带回来的」</b>让主线产出 <b>↑上升</b>，<b>「留一盏灯 / 按时回来」</b>让离线收益 <b>↑上升</b>。</li>
       </ul>
 
       <div class="sec">四、 小猫技能、事件与收藏室</div>
@@ -192,7 +194,7 @@
       </ul>
       <div class="aboutnote" style="margin-top:14px;padding-top:10px;border-top:1px solid var(--line)">
         反馈与联系开发者：<a href="mailto:eleanorsch@outlook.com?subject=%E6%B0%B8%E5%8A%A8%E8%BD%AE%E5%AE%9E%E9%AA%8C%E5%AE%A4%E5%8F%8D%E9%A6%88">eleanorsch@outlook.com</a><br>
-        v<span class="appVer">1.2</span> · 《第五人格》同人二创 · 免费游玩，角色版权归原作者所有。
+        v<span class="appVer">2.1</span> · 《第五人格》同人二创 · 免费游玩，角色版权归原作者所有。
       </div>
     </div>
   </div>
@@ -250,8 +252,15 @@
   </div>
 </div>
 <div class="cat-guide" id="catGuide" style="display:none">
-  <div class="cg-body" id="catGuideBody"></div>
-  <button class="cg-close" id="catGuideClose" title="暂时收起">×</button>
+  <div class="cg-main">
+    <div class="cg-body" id="catGuideBody"></div>
+    <div class="cg-nav" id="catGuideNav" style="display:none">
+      <button type="button" class="cg-btn" id="catGuidePrev">‹ 上一张</button>
+      <span class="cg-step" id="catGuideStep">1 / 5</span>
+      <button type="button" class="cg-btn" id="catGuideNext">下一张 ›</button>
+    </div>
+  </div>
+  <button class="cg-close" id="catGuideClose" title="关闭教程">×</button>
 </div>
 <div class="toast" id="toast"></div>
 
