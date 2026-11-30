@@ -29,6 +29,7 @@ function createDefaultState() {
     antimatter: 0,
     paperclips: 0,
     tickerClicks: 0,
+    catTickerClicks: 0,
     mutedClicks: 0,
     totalClicks: 0,
     thrownEnergyCount: 0,
@@ -106,6 +107,7 @@ function initMissingFields() {
   if (typeof state.antimatter !== 'number') state.antimatter = 0;
   if (typeof state.paperclips !== 'number') state.paperclips = 0;
   if (typeof state.tickerClicks !== 'number') state.tickerClicks = 0;
+  if (typeof state.catTickerClicks !== 'number') state.catTickerClicks = 0;
   if (typeof state.mutedClicks !== 'number') state.mutedClicks = 0;
   if (typeof state.totalClicks !== 'number') state.totalClicks = 0;
   if (typeof state.thrownEnergyCount !== 'number') state.thrownEnergyCount = 0;
@@ -1322,6 +1324,7 @@ function checkAchievements() {
   if (hr >= 2 && hr < 5 && idleMs >= 30 * 60 * 1000) {
     unlockAchievement('ach_fell_asleep');
   }
+  if ((state.paperclips || 0) >= 5) unlockAchievement('ach_paperclip_factory');
 }
 
 function throwEnergyOnFloor() {
@@ -1835,7 +1838,7 @@ function encodeBase64UTF8(str) {
 }
 
 function decodeBase64UTF8(b64) {
-  const bin = atob(b64.trim());
+  const bin = atob(String(b64).replace(/\s+/g, ''));
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) {
     bytes[i] = bin.charCodeAt(i);
@@ -1851,7 +1854,8 @@ function exportSaveString() {
 }
 
 function importSaveString(rawStr) {
-  if (!rawStr || !rawStr.trim()) {
+  const cleanedStr = rawStr ? String(rawStr).replace(/\s+/g, '') : '';
+  if (!cleanedStr) {
     return { ok: false, msg: '未输入任何存档内容。' };
   }
   try {
@@ -1862,7 +1866,7 @@ function importSaveString(rawStr) {
       return { ok: false, msg: '存档数据结构不完整，无法识别。' };
     }
 
-    const isSchrodinger = !!(lastExportedSaveStr && rawStr.trim() === lastExportedSaveStr);
+    const isSchrodinger = !!(lastExportedSaveStr && cleanedStr === lastExportedSaveStr);
     state = {
       ...mergeSaveData(parsed),
       lastTick: Date.now()

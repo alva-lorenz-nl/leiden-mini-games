@@ -253,6 +253,9 @@ function toggleTheme() {
 
 function setNotation(mode) {
   state.settings.notation = mode;
+  if (mode === 'entropy') {
+    unlockAchievement('ach_entropy_notation');
+  }
   saveGame();
   syncSettingsUI();
   renderAll();
@@ -1001,7 +1004,10 @@ function renderTop() {
   const orbEl = document.getElementById('emOrbWrap');
   if (orbEl) {
     const speedSec = curEps > 0 ? Math.max(2.0, 13 - Math.log10(Math.max(1, curEps)) * 0.85) : 16;
-    orbEl.style.setProperty('--orb-speed', `${speedSec.toFixed(2)}s`);
+    if (window._lastOrbSpeedSec == null || Math.abs(speedSec - window._lastOrbSpeedSec) >= 0.3) {
+      window._lastOrbSpeedSec = speedSec;
+      orbEl.style.setProperty('--orb-speed', `${speedSec.toFixed(2)}s`);
+    }
   }
   document.getElementById('clickVal').textContent = formatNum(getClickPower());
   document.getElementById('reportVal').textContent = `${state.reports} (×${getReportMult().toFixed(1)})`;
@@ -1609,7 +1615,9 @@ function handleTickerClick() {
   state.tickerClicks = (state.tickerClicks || 0) + 1;
   if (typeof SFX !== 'undefined') SFX.playClick();
 
-  if (curText.includes('猫薄荷森林中的一只小猫')) {
+  if (currentTickerEntry && typeof currentTickerEntry.onClick === 'function') {
+    currentTickerEntry.onClick();
+  } else if (curText.includes('猫薄荷森林中的一只小猫')) {
     unlockAchievement('ach_kg_forest');
     showToast('🌿 喵！你点进了猫薄荷森林，但这里除了黑猫什么也没有。');
   } else if (curText.includes('弯折成一个回形针') || curText.includes('把这根铁丝弯折')) {
@@ -1629,7 +1637,11 @@ function handleTickerClick() {
   } else if (curText.includes('第 九 维 度 泄 漏')) {
     showToast('🌀 都说了不要点！还好什么都没发生——大概吧。');
   } else if (curText.includes('lkjhg') || curText.includes('qwerty') || curText.includes('asdzxc') || curText.includes('踩在了') || curText.includes('踩了过去')) {
-    showToast('🐈‍⬛ 喵呜——（黑猫被你从键盘上抱了下来，并留下了一根黑毛）', 2800);
+    state.catTickerClicks = (state.catTickerClicks || 0) + 1;
+    showToast(`🐈‍⬛ 喵呜——（黑猫被你从键盘上抱了下来，并留下了一根黑毛 · ${state.catTickerClicks}/5）`, 2800);
+    if (state.catTickerClicks >= 5) {
+      unlockAchievement('ach_cat_enforcer');
+    }
   } else if (curText.includes('大卡车')) {
     showToast('🐈‍⬛ 阿尔瓦：“它只是骨架比较大，而且最近毛发比较蓬松。”', 2800);
   } else if (state.tickerClicks === 1) {
@@ -1729,41 +1741,53 @@ function renderTickspeedAndSacrifice() {
 function renderStats() {
   if (state.activeTab !== 'stats') return;
   const runBadge = document.getElementById('statsRunTimeBadge');
-  if (runBadge) runBadge.textContent = `本轮运行 ${formatDuration(state.runTime || 0)}`;
+  if (runBadge) {
+    const runTxt = `本轮运行 ${formatDuration(state.runTime || 0)}`;
+    if (runBadge.textContent !== runTxt) runBadge.textContent = runTxt;
+  }
 
   const totalComp = BALANCE.challenges.reduce((sum, ch) => sum + getChallengeComp(ch.id), 0);
   const maxComp = BALANCE.challenges.reduce((sum, ch) => sum + ch.maxComp, 0);
   const visibleAch = BALANCE.achievements.filter(a => !a.hidden || hasAchievement(a.id)).length;
 
   const tiles = [
-    { label: '历史总产出能量', val: `${formatNum(state.totalEnergy)} E` },
-    { label: '本轮累计能量', val: `${formatNum(state.runEnergy)} E` },
-    { label: '当前稳态产能', val: `${formatNum(getEpS())} E/s` },
-    { label: '手动点击收益', val: `${formatNum(getClickPower())} E/次` },
-    { label: '实验报告 / 论文 / 答辩', val: `${state.reports} / ${state.totalDrafts} / ${state.defenses}` },
-    { label: '历史最高 RP', val: `${formatNum(state.maxRpEver || 0)} RP` },
-    { label: '超频刻度 / L4 献祭', val: `Lv.${state.tickspeed || 0} · ×${formatNum(state.sacrificeMult || 1)}` },
-    { label: '组件总数 / 黄油猫', val: `${getTotalUnitsCount()} 台 · ${state.units.butteredCat || 0} 只` },
-    { label: '质询挑战 / 成就', val: `${totalComp}/${maxComp} · ${getAchievementCount()}/${visibleAch}` }
+    { key: 'totalEnergy', label: '历史总产出能量', val: `${formatNum(state.totalEnergy)} E` },
+    { key: 'runEnergy', label: '本轮累计能量', val: `${formatNum(state.runEnergy)} E` },
+    { key: 'eps', label: '当前稳态产能', val: `${formatNum(getEpS())} E/s` },
+    { key: 'click', label: '手动点击收益', val: `${formatNum(getClickPower())} E/次` },
+    { key: 'prestige', label: '实验报告 / 论文 / 答辩', val: `${state.reports} / ${state.totalDrafts} / ${state.defenses}` },
+    { key: 'maxRp', label: '历史最高 RP', val: `${formatNum(state.maxRpEver || 0)} RP` },
+    { key: 'tickSac', label: '超频刻度 / L4 献祭', val: `Lv.${state.tickspeed || 0} · ×${formatNum(state.sacrificeMult || 1)}` },
+    { key: 'unitsCat', label: '组件总数 / 黄油猫', val: `${getTotalUnitsCount()} 台 · ${state.units.butteredCat || 0} 只` },
+    { key: 'chAch', label: '质询挑战 / 成就', val: `${totalComp}/${maxComp} · ${getAchievementCount()}/${visibleAch}` }
   ];
   if ((state.antimatter || 0) > 0) {
-    tiles.push({ label: '反物质', val: `你拥有 ${state.antimatter} 个毫无用处的反物质` });
+    tiles.push({ key: 'antimatter', label: '反物质', val: `你拥有 ${state.antimatter} 个毫无用处的反物质` });
   }
   if ((state.paperclips || 0) > 0) {
-    tiles.push({ label: '回形针', val: `你拥有 ${state.paperclips} 个毫无用处的回形针` });
+    tiles.push({ key: 'paperclips', label: '回形针', val: `你拥有 ${state.paperclips} 个毫无用处的回形针` });
   }
 
   const gridEl = document.getElementById('statsGeneralGrid');
   if (gridEl) {
-    gridEl.innerHTML = tiles.map(t => `
-      <div class="stat-tile">
-        <div class="stat-tile-label">${t.label}</div>
-        <div class="stat-tile-val mono">${t.val}</div>
-      </div>
-    `).join('');
+    const tileKeys = tiles.map(t => t.key).join('|');
+    if (gridEl.dataset.tileKeys !== tileKeys) {
+      gridEl.innerHTML = tiles.map(t => `
+        <div class="stat-tile" data-stat-key="${t.key}">
+          <div class="stat-tile-label">${t.label}</div>
+          <div class="stat-tile-val mono" id="stat-val-${t.key}">${t.val}</div>
+        </div>
+      `).join('');
+      gridEl.dataset.tileKeys = tileKeys;
+    } else {
+      for (const t of tiles) {
+        const valEl = document.getElementById(`stat-val-${t.key}`);
+        if (valEl && valEl.textContent !== t.val) valEl.textContent = t.val;
+      }
+    }
   }
 
-  // Layer share bar
+  // Layer share bar（首次建节点，后续仅更新宽度与显隐）
   const layers = ['L1', 'L2', 'L3', 'L4'];
   const layerEps = { L1: 0, L2: 0, L3: 0, L4: 0 };
   for (const u of BALANCE.units) {
@@ -1773,42 +1797,78 @@ function renderStats() {
   const barEl = document.getElementById('layerShareBar');
   const legendEl = document.getElementById('layerShareLegend');
   if (barEl && legendEl) {
+    if (!barEl.dataset.initialized) {
+      barEl.innerHTML = layers.map(lg => `<div class="layer-seg-${lg}" id="layer-seg-${lg}" style="display:none;width:0%;"></div>`).join('');
+      barEl.dataset.initialized = '1';
+    }
     if (totalEps <= 0) {
-      barEl.innerHTML = '';
-      legendEl.textContent = '暂无产能';
+      for (const lg of layers) {
+        const seg = document.getElementById(`layer-seg-${lg}`);
+        if (seg) seg.style.display = 'none';
+      }
+      if (legendEl.textContent !== '暂无产能') legendEl.textContent = '暂无产能';
     } else {
-      barEl.innerHTML = layers.map(lg => {
+      for (const lg of layers) {
+        const seg = document.getElementById(`layer-seg-${lg}`);
+        if (!seg) continue;
         const pct = (layerEps[lg] / totalEps) * 100;
-        return pct > 0 ? `<div class="layer-seg-${lg}" style="width:${pct.toFixed(2)}%;" title="${lg}: ${pct.toFixed(1)}%"></div>` : '';
-      }).join('');
-      legendEl.textContent = layers.map(lg => `${lg} ${((layerEps[lg] / totalEps) * 100).toFixed(1)}%`).join(' · ');
+        if (pct > 0) {
+          seg.style.display = '';
+          seg.style.width = `${pct.toFixed(2)}%`;
+          seg.title = `${lg}: ${pct.toFixed(1)}%`;
+        } else {
+          seg.style.display = 'none';
+        }
+      }
+      const legTxt = layers.map(lg => `${lg} ${((layerEps[lg] / totalEps) * 100).toFixed(1)}%`).join(' · ');
+      if (legendEl.textContent !== legTxt) legendEl.textContent = legTxt;
     }
   }
 
-  // Multiplier breakdown table
+  // Multiplier breakdown table（行结构不变时仅增量更新文本）
   const { rows, totalGlobal } = getMultiplierBreakdown();
   const totalBadge = document.getElementById('statsTotalMultBadge');
-  if (totalBadge) totalBadge.textContent = `全局总计 ×${formatNum(totalGlobal)}`;
+  if (totalBadge) {
+    const badgeTxt = `全局总计 ×${formatNum(totalGlobal)}`;
+    if (totalBadge.textContent !== badgeTxt) totalBadge.textContent = badgeTxt;
+  }
 
   const tbody = document.getElementById('multBreakdownBody');
   if (tbody) {
-    tbody.innerHTML = rows.map(r => `
-      <tr>
-        <td><strong>${r.name}</strong></td>
-        <td class="muted">${r.note}</td>
-        <td class="val mono">×${formatNum(r.mult)}</td>
-      </tr>
-    `).join('') + `
-      <tr class="total-row">
-        <td colspan="2">全局产出总倍率（乘算合计）</td>
-        <td class="val mono" style="color:var(--gold);">×${formatNum(totalGlobal)}</td>
-      </tr>
-    `;
+    const rowKeys = rows.map(r => r.name).join('|');
+    if (tbody.dataset.rowKeys !== rowKeys) {
+      tbody.innerHTML = rows.map((r, idx) => `
+        <tr>
+          <td><strong>${r.name}</strong></td>
+          <td class="muted" id="mult-note-${idx}">${r.note}</td>
+          <td class="val mono" id="mult-val-${idx}">×${formatNum(r.mult)}</td>
+        </tr>
+      `).join('') + `
+        <tr class="total-row">
+          <td colspan="2">全局产出总倍率（乘算合计）</td>
+          <td class="val mono" id="mult-val-total" style="color:var(--gold);">×${formatNum(totalGlobal)}</td>
+        </tr>
+      `;
+      tbody.dataset.rowKeys = rowKeys;
+    } else {
+      for (let idx = 0; idx < rows.length; idx++) {
+        const r = rows[idx];
+        const noteEl = document.getElementById(`mult-note-${idx}`);
+        const valEl = document.getElementById(`mult-val-${idx}`);
+        const multTxt = `×${formatNum(r.mult)}`;
+        if (noteEl && noteEl.textContent !== r.note) noteEl.textContent = r.note;
+        if (valEl && valEl.textContent !== multTxt) valEl.textContent = multTxt;
+      }
+      const totalValEl = document.getElementById('mult-val-total');
+      const totalTxt = `×${formatNum(totalGlobal)}`;
+      if (totalValEl && totalValEl.textContent !== totalTxt) totalValEl.textContent = totalTxt;
+    }
   }
 
   const l4Hint = document.getElementById('statsL4ExtraHint');
   if (l4Hint) {
-    l4Hint.textContent = `注：以上为全组件共享的全局倍率；此外，各组件还独立享有数量里程碑（×1.5~×15）、常规实验升级、跨层联动，以及 L4 专属的「过载献祭 ×${formatNum(state.sacrificeMult || 1)}」。`;
+    const hintTxt = `注：以上为全组件共享的全局倍率；此外，各组件还独立享有数量里程碑（×1.5~×15）、常规实验升级、跨层联动，以及 L4 专属的「过载献祭 ×${formatNum(state.sacrificeMult || 1)}」。`;
+    if (l4Hint.textContent !== hintTxt) l4Hint.textContent = hintTxt;
   }
 
   const throwBtn = document.getElementById('throwEnergyBtn');
@@ -1816,9 +1876,12 @@ function renderStats() {
   if (throwBtn) throwBtn.disabled = (state.energy || 0) < 10;
   if (throwHint) {
     const thrown = state.thrownEnergyCount || 0;
-    if (thrown === 0) throwHint.textContent = '实验台角落有一块微微发凉的空地。';
-    else if (thrown < 10) throwHint.textContent = `地上已经消散了 ${thrown * 10} 点能量，似乎毫无意义。`;
-    else throwHint.textContent = `地上已经累计消散了 ${thrown * 10} 点能量，地板微微暖和了一点。`;
+    const txt = thrown === 0
+      ? '实验台角落有一块微微发凉的空地。'
+      : (thrown < 10
+        ? `地上已经消散了 ${thrown * 10} 点能量，似乎毫无意义。`
+        : `地上已经累计消散了 ${thrown * 10} 点能量，地板微微暖和了一点。`);
+    if (throwHint.textContent !== txt) throwHint.textContent = txt;
   }
 }
 
@@ -1835,50 +1898,25 @@ function renderAll() {
   renderLogs();
 }
 
+let currentTickerEntry = null;
+
 function buildDynamicTickerPool() {
-  const pool = [...(COPY.tickerNews || [])];
-  const occult = COPY.tickerOccultNews || [];
-  const late = COPY.tickerLateNews || [];
-
-  const progressedMid = (state.reports || 0) >= 1 || (state.totalDrafts || 0) >= 1 || getLayerCount('L2') > 0;
-  const progressedLate = getLayerCount('L3') > 0 || (state.totalDrafts || 0) >= 1 || (state.defenses || 0) >= 1;
-
-  if (occult.length) {
-    if (progressedMid) pool.push(...occult);
-    else pool.push(occult[0], occult[1]);
+  if (typeof NEWS_DATA !== 'undefined' && Array.isArray(NEWS_DATA)) {
+    return NEWS_DATA.filter(item => {
+      if (!item || !item.id) return false;
+      if (typeof item.unlocked === 'function') {
+        try { return !!item.unlocked(); } catch (e) { return false; }
+      }
+      return true;
+    });
   }
-  if (late.length && progressedLate) {
-    pool.push(...late);
-  }
-
-  // 读取真实状态的动态快讯
-  const cats = state.units.butteredCat || 0;
-  if (cats >= 5) {
-    pool.push(`据统计，实验室当前挤着 ${cats} 只黄油猫，动物保护协会的马车正在距离学院 3 公里的地方全速赶来。`);
-  }
-  if ((state.totalClicks || 0) >= 30) {
-    pool.push(`实验助手，你已经帮卢卡手动敲了 ${state.totalClicks} 次实验台，扳手都要磨出火星子了，建议喝口水歇会儿。`);
-  }
-  const totalRejects = (state.reports || 0) + (state.totalDrafts || 0);
-  if (totalRejects >= 3) {
-    pool.push(`累计已被阿尔瓦教授退回 ${totalRejects} 次，但卢卡墙上的错题本看起来居然颇具现代艺术气息。`);
-  }
-  if ((state.antimatter || 0) > 0) {
-    pool.push(`提醒：实验台角落里仍然静静躺着 ${state.antimatter} 个毫无用处的反物质，请勿拿它当镇纸。`);
-  }
-  if ((state.paperclips || 0) > 0) {
-    pool.push(`提醒：实验台抽屉里莫名多出了 ${state.paperclips} 个回形针，且它们的数量似乎随时准备指数级增长。`);
-  }
-  if ((state.thrownEnergyCount || 0) > 0) {
-    pool.push(`实验室地板今天微微发烫——大概是因为某位实验助手已经往地上扔了 ${state.thrownEnergyCount * 10} 点能量。`);
-  }
-  return pool;
+  return [];
 }
 
 let recentTickerHistory = [];
 
-function maybeCorruptWithCatKeyboard(htmlStr) {
-  if (!htmlStr || htmlStr.includes('<span') || htmlStr.includes('lkjhg') || htmlStr.includes('qwerty')) {
+function maybeCorruptWithCatKeyboard(htmlStr, entry) {
+  if ((entry && entry.noCorrupt) || !htmlStr || htmlStr.includes('<span') || htmlStr.includes('lkjhg') || htmlStr.includes('qwerty')) {
     return htmlStr;
   }
   const hasCat = (state.units && (state.units.butteredCat || 0) >= 1) || (state.reports || 0) >= 1;
@@ -1906,11 +1944,11 @@ function rotateTicker() {
     recentTickerHistory = recentTickerHistory.slice(-maxHistory);
   }
 
-  let candidates = pool.filter(item => !recentTickerHistory.includes(item));
+  let candidates = pool.filter(item => !recentTickerHistory.includes(item.id));
   if (candidates.length === 0) {
-    const lastShown = recentTickerHistory[recentTickerHistory.length - 1];
-    recentTickerHistory = lastShown ? [lastShown] : [];
-    candidates = pool.filter(item => item !== lastShown);
+    const lastId = recentTickerHistory[recentTickerHistory.length - 1];
+    recentTickerHistory = lastId ? [lastId] : [];
+    candidates = pool.filter(item => item.id !== lastId);
     if (candidates.length === 0) candidates = pool;
   }
 
@@ -1919,22 +1957,41 @@ function rotateTicker() {
     const j = Math.floor(Math.random() * (i + 1));
     [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
   }
-  const rawChosen = candidates[0] || '';
-  recentTickerHistory.push(rawChosen);
+  const chosen = candidates[0];
+  if (!chosen) return;
+  currentTickerEntry = chosen;
+  recentTickerHistory.push(chosen.id);
 
-  const displayHtml = maybeCorruptWithCatKeyboard(rawChosen);
+  const rawText = typeof chosen.text === 'function' ? String(chosen.text()) : String(chosen.text || '');
+  const displayHtml = maybeCorruptWithCatKeyboard(rawText, chosen);
   const el = document.getElementById('tickerText');
   if (!el) return;
 
-  const isFast = displayHtml.includes('ticker-fast');
+  const isFast = !!chosen.fast || displayHtml.includes('ticker-fast');
   el.classList.toggle('ticker-speed-fast', isFast);
-  if (isFast) {
-    el.style.animationDuration = '';
-  } else {
-    const jitterSec = (18.5 + Math.random() * 6.5).toFixed(1);
-    el.style.animationDuration = `${jitterSec}s`;
-  }
+
+  // 先暂停动画再更新内容，并在下一帧按实际像素宽度计算恒定滚速重启，避免移动端切换瞬间跳帧卡顿
+  el.style.animation = 'none';
   el.innerHTML = displayHtml;
+
+  if (window._tickerRafId) cancelAnimationFrame(window._tickerRafId);
+  window._tickerRafId = requestAnimationFrame(() => {
+    window._tickerRafId = null;
+    const viewport = el.parentElement;
+    const totalPx = (viewport ? viewport.clientWidth : 0) + (el.scrollWidth || 0);
+    let durationSec;
+    if (totalPx > 0) {
+      const pxPerSec = isFast
+        ? (175 + Math.random() * 25)
+        : (66 + Math.random() * 14);
+      const minSec = isFast ? 4.8 : 9.0;
+      const maxSec = isFast ? 11.0 : 32.0;
+      durationSec = Math.min(maxSec, Math.max(minSec, totalPx / pxPerSec));
+    } else {
+      durationSec = isFast ? 7.5 : (18.5 + Math.random() * 5.0);
+    }
+    el.style.animation = `ticker ${durationSec.toFixed(2)}s linear 1 forwards`;
+  });
 }
 
 function showOfflineReport(report) {
@@ -2197,6 +2254,25 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+function handleVisibilityChange() {
+  if (document.hidden) {
+    saveGame();
+    return;
+  }
+  const elapsedSec = Math.max(0, (Date.now() - (state.lastTick || Date.now())) / 1000);
+  if (elapsedSec >= 5) {
+    const report = processOfflineProgress();
+    renderAll();
+    if (report) {
+      if (report.elapsedSec >= 60) {
+        showOfflineReport(report);
+      } else if (report.gainedEnergy > 0 || report.gainedRP > 0) {
+        showToast(`已结算后台挂机 ${formatDuration(report.elapsedSec)} 收益`, 'info');
+      }
+    }
+  }
+}
+
 function initGame() {
   loadGame();
   const offlineReport = processOfflineProgress();
@@ -2219,11 +2295,13 @@ function initGame() {
 
   const tickerEl = document.getElementById('tickerText');
   if (tickerEl) {
-    tickerEl.addEventListener('animationiteration', rotateTicker);
+    tickerEl.addEventListener('animationend', rotateTicker);
   }
 
   window.addEventListener('pointerdown', recordUserInteraction, { passive: true });
   window.addEventListener('keydown', recordUserInteraction, { passive: true });
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+  window.addEventListener('pagehide', saveGame);
 
   window._tickIntervalId = setInterval(tick, 100);
   window._saveIntervalId = setInterval(saveGame, 3000);

@@ -1,6 +1,6 @@
 // balance.js - 所有数值、成本、增长率、挑战与成就配置表（v1.4 经典放置向重平衡）
 const BALANCE = {
-  version: 'v3.2.6',
+  version: 'v3.2.11',
   saveKey: 'luca_perpetual_game_save_v1',
 
   defaultTuning: {
@@ -147,6 +147,10 @@ const BALANCE = {
     { id: 'ach_absolute_zero',    cat: 'easter', hasCG: false, cgImg: '', hidden: true },
     { id: 'ach_occam_razor',      cat: 'easter', hasCG: false, cgImg: '', hidden: true },
     { id: 'ach_stamp_click',      cat: 'easter', hasCG: false, cgImg: '', hidden: true },
-    { id: 'ach_throw_energy',     cat: 'easter', hasCG: false, cgImg: '', hidden: true }
+    { id: 'ach_throw_energy',     cat: 'easter', hasCG: false, cgImg: '', hidden: true },
+    { id: 'ach_cat_enforcer',     cat: 'easter', hasCG: false, cgImg: '', hidden: true },
+    { id: 'ach_entropy_notation', cat: 'easter', hasCG: false, cgImg: '', hidden: true },
+    { id: 'ach_lorenz_homework',  cat: 'easter', hasCG: false, cgImg: '', hidden: true },
+    { id: 'ach_paperclip_factory',cat: 'easter', hasCG: false, cgImg: '', hidden: true }
   ]
 };
