@@ -2,7 +2,7 @@
 # 发布：同步到站点目录（cat-walk/minigames 已在 .gitignore 里），再推 GitHub
 set -e
 SRC=$(cd "$(dirname "$0")" && pwd)
-DST=/data/games/cat-walk/minigames
+DST=/data/games/mini-games
 python3 "$SRC/build_index.py"
 mkdir -p "$DST"
 for f in "$SRC"/*.html; do
