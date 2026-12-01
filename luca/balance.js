@@ -1,6 +1,6 @@
 // balance.js - 所有数值、成本、增长率、挑战与成就配置表（v1.4 经典放置向重平衡）
 const BALANCE = {
-  version: 'v3.2.11',
+  version: 'v3.2.12',
   saveKey: 'luca_perpetual_game_save_v1',
 
   defaultTuning: {

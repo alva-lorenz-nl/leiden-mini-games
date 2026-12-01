@@ -9,8 +9,8 @@
   <meta property="og:description" content="10 级物理/电磁/AI 组件 · 三层转生 · 评审团质询挑战 · 突发随机事件，打开即玩、本地自动存档。" />
   <meta property="og:type" content="website" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0e17'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%232dd4bf' stroke-width='3' stroke-dasharray='8 5'/%3E%3Cpath d='M35 14L21 35h11l-3 15 14-21H32l3-15z' fill='%23fbbf24'/%3E%3C/svg%3E" />
-  <title>卢卡的“永动”实验手记 · v3.2.11</title>
-  <link rel="stylesheet" href="style.css?v=3.2.11" />
+  <title>卢卡的“永动”实验手记 · v3.2.12</title>
+  <link rel="stylesheet" href="style.css?v=3.2.12" />
 </head>
 <body>
 <div class="app-shell">
@@ -20,7 +20,7 @@
     <div class="brand">
       <h1>卢卡的“永动”实验手记</h1>
       <span class="badge" id="stageBadge">阶段 I</span>
-      <span class="brand-sub mono" id="versionTag">v3.2.11</span>
+      <span class="brand-sub mono" id="versionTag">v3.2.12</span>
     </div>
     <div class="util-actions">
       <button id="themeToggleBtn" class="ghost" onclick="toggleTheme()" title="切换赛博实验室 / 复古手记主题">⚡ 赛博风</button>
@@ -378,7 +378,7 @@
   <!-- 页脚 -->
   <footer>
     <span>卢卡的“永动”实验手记</span>
-    <button class="footer-link mono" onclick="openChangelogModal()">v3.2.11 更新日志</button>
+    <button class="footer-link mono" onclick="openChangelogModal()">v3.2.12 更新日志</button>
     <span>·</span>
     <button class="footer-link" onclick="openSettingsModal()">设置与存档</button>
     <span>·</span>
@@ -668,6 +668,39 @@
   </div>
 </div>
 
+<!-- 10. 站点迁移通知弹窗 -->
+<div class="modal-backdrop" id="migrateModal" style="z-index: 1100;" onclick="if(event.target===this) closeMigrateModal()">
+  <div class="modal-card" style="max-width: 540px; border-color: var(--accent);">
+    <div class="modal-header">
+      <h2 style="color: var(--accent);">📦 实验基地搬迁通知</h2>
+      <button onclick="closeMigrateModal()">稍后再说</button>
+    </div>
+
+    <div class="muted" style="line-height: 1.75; margin-bottom: 14px;">
+      卢卡把整个实验室搬到了新地址：<br />
+      <a href="https://luca.alva-lorenz.top/idle-game/" target="_blank" rel="noopener" style="color: var(--accent); word-break: break-all;">https://luca.alva-lorenz.top/idle-game/</a><br />
+      本站不再更新。想带走这几天的进度，按下面三步走就行：
+    </div>
+
+    <div class="confirm-box" style="border-color: var(--border-strong);">
+      <strong>① 点下方「导出并复制存档」</strong>，Base64 代码会自动进剪贴板<br />
+      <strong>② 打开新站点</strong>，进入「设置 → 存档管理」<br />
+      <strong>③ 粘贴导入</strong>，能量、组件、成就与红笔批注全部继承
+    </div>
+
+    <textarea id="migrateSaveBox" readonly placeholder="点击「导出并复制存档」后，代码会显示在这里，可手动长按复制。" style="width: 100%; height: 74px; margin: 12px 0 4px; font-size: 11.5px; resize: vertical;"></textarea>
+    <div class="muted" style="font-size: 11.5px; margin-bottom: 14px;">迁移全程在本地完成，存档不会上传到任何服务器。</div>
+
+    <div class="between">
+      <button onclick="handleMigrateExport()">📋 导出并复制存档</button>
+      <div class="row">
+        <button onclick="closeMigrateModal()">稍后再说</button>
+        <button class="defense-btn" style="width: auto;" onclick="goMigrateSite()">去新实验室 →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- 9. 清空全部存档确认弹窗 -->
 <div class="modal-backdrop" id="hardResetModal" style="z-index: 1050;" onclick="if(event.target===this) closeHardResetModal()">
   <div class="modal-card" style="max-width: 480px; border-color: var(--red);">
@@ -711,12 +744,12 @@
 <!-- 轻提示 Toast -->
 <div class="toast" id="toastBox"></div>
 
-<!-- 按依赖顺序加载模块（v3.2.11 刷新缓存） -->
-<script src="copy.js?v=3.2.11"></script>
-<script src="balance.js?v=3.2.11"></script>
-<script src="sfx.js?v=3.2.11"></script>
-<script src="engine.js?v=3.2.11"></script>
-<script src="news.js?v=3.2.11"></script>
-<script src="ui.js?v=3.2.11"></script>
+<!-- 按依赖顺序加载模块（v3.2.12 刷新缓存） -->
+<script src="copy.js?v=3.2.12"></script>
+<script src="balance.js?v=3.2.12"></script>
+<script src="sfx.js?v=3.2.12"></script>
+<script src="engine.js?v=3.2.12"></script>
+<script src="news.js?v=3.2.12"></script>
+<script src="ui.js?v=3.2.12"></script>
 </body>
 </html>

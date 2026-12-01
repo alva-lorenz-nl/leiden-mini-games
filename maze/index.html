@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>小猫咪的大冒险 · 寻找黄金饭团与大白猫妈妈</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body {
+      background-color: #1a1b22;
+      color: #eaeaea;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow: hidden;
+      touch-action: none;
+    }
+    #game-container {
+      position: relative;
+      width: 960px;
+      height: 700px;
+      max-width: 100vw;
+      max-height: 100vh;
+      max-height: 100dvh;
+      background: #252836;
+      border-radius: 14px;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.55);
+      border: 2px solid #5a4634;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    @media (max-width: 600px), (max-height: 600px) {
+      #game-container {
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        max-width: 100vw;
+        max-height: 100dvh;
+        border-radius: 0;
+        border: none;
+      }
+    }
+
+    /* Top Status Bar */
+    #status-bar {
+      flex-shrink: 0;
+      min-height: 48px;
+      background: rgba(30, 32, 44, 0.96);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      border-bottom: 2px solid #3d342a;
+      gap: 10px;
+      z-index: 10;
+    }
+    .left-controls {
+      display: flex;
+      align-items: center;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      flex: 1;
+    }
+    .left-controls::-webkit-scrollbar {
+      display: none;
+    }
+    .inventory {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      white-space: nowrap;
+    }
+    .item-badge {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: #2c2f3e;
+      padding: 4px 8px;
+      border-radius: 12px;
+      border: 1px solid #4a4538;
+      font-size: 11px;
+      opacity: 0.5;
+      transition: all 0.25s;
+      flex-shrink: 0;
+    }
+    .item-badge.obtained {
+      opacity: 1;
+      border-color: #e5c07b;
+      background: #413a2a;
+      color: #ffe599;
+      transform: scale(1.03);
+      font-weight: bold;
+    }
+    .right-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .top-btn {
+      background: #3e445b;
+      color: #eaeaea;
+      border: 1px solid #525a77;
+      padding: 5px 11px;
+      border-radius: 10px;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .top-btn:hover {
+      background: #505875;
+      color: #fff;
+    }
+    .top-btn.primary {
+      background: #c9a96e;
+      color: #1a1a1a;
+      border-color: #e5c07b;
+      font-weight: bold;
+    }
+    .top-btn.primary:hover {
+      background: #ddbe84;
+    }
+
+    /* Canvas Area */
+    #canvas-wrap {
+      flex: 1;
+      position: relative;
+      background: #231e18;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    canvas {
+      display: block;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+      border-radius: 4px;
+    }
+
+    /* Dialogue & Modals */
+    .modal-overlay {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(10, 12, 18, 0.75);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+    }
+    .modal-card {
+      width: 88%;
+      max-width: 440px;
+      background: #242220;
+      border: 2px solid #c9a96e;
+      border-radius: 14px;
+      padding: 20px 22px;
+      text-align: center;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.65);
+      animation: popIn 0.25s ease-out;
+    }
+    @keyframes popIn {
+      from { transform: scale(0.88); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    #modal-icon { font-size: 38px; margin-bottom: 6px; }
+    #modal-title { font-size: 16px; font-weight: bold; color: #f6d365; margin-bottom: 8px; }
+    #modal-body { font-size: 13px; line-height: 1.6; color: #eaeaea; margin-bottom: 16px; text-align: left; }
+    .action-btn {
+      background: #c9a96e;
+      color: #1a1a1a;
+      border: none;
+      font-weight: bold;
+      padding: 8px 22px;
+      border-radius: 16px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: background 0.2s;
+    }
+    .action-btn:hover { background: #ddbe84; }
+
+    /* Settings & Stats Section Styles */
+    .settings-section {
+      text-align: left;
+      margin-bottom: 14px;
+    }
+    .settings-title {
+      font-size: 13px;
+      color: #c9a96e;
+      font-weight: bold;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .opt-card {
+      background: #2e303d;
+      border: 1px solid #4a4f66;
+      border-radius: 10px;
+      padding: 8px 10px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.2s;
+    }
+    .opt-card:hover {
+      background: #3a3d4e;
+    }
+    .opt-card.active {
+      background: #3e382b;
+      border-color: #f6d365;
+      box-shadow: 0 0 0 1px #f6d365;
+    }
+    .opt-main {
+      font-size: 13px;
+      font-weight: bold;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .opt-sub {
+      font-size: 11px;
+      color: #a0aec0;
+      margin-top: 3px;
+    }
+    .opt-card.active .opt-main {
+      color: #f6d365;
+    }
+
+    /* Stats Grid */
+    .stats-card {
+      background: #2a2d3b;
+      border: 1px solid #454a61;
+      border-radius: 10px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+    .stats-val {
+      font-size: 22px;
+      font-weight: bold;
+      color: #f6d365;
+      margin-top: 2px;
+    }
+    .stats-label {
+      font-size: 12px;
+      color: #a0aec0;
+    }
+    .stats-total-banner {
+      background: #393427;
+      border: 1px solid #c9a96e;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 12px;
+      font-size: 14px;
+      color: #ffe599;
+      font-weight: bold;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Mobile D-Pad Controls */
+    #dpad {
+      position: absolute;
+      bottom: 16px;
+      right: 16px;
+      width: 124px;
+      height: 124px;
+      display: none;
+      z-index: 30;
+      pointer-events: auto;
+    }
+    .dbtn {
+      position: absolute;
+      width: 38px;
+      height: 38px;
+      background: rgba(30, 32, 44, 0.75);
+      border: 1.5px solid rgba(201, 169, 110, 0.5);
+      border-radius: 12px;
+      color: #f6d365;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      touch-action: none;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+    }
+    .dbtn:active {
+      background: rgba(201, 169, 110, 0.7);
+      color: #1a1a1a;
+      transform: scale(0.95);
+    }
+    #d-up { top: 0; left: 43px; }
+    #d-down { bottom: 0; left: 43px; }
+    #d-left { top: 43px; left: 0; }
+    #d-right { top: 43px; right: 0; }
+  </style>
+</head>
+<body>
+
+<div id="game-container">
+  <!-- Status Bar -->
+  <div id="status-bar">
+    <div class="left-controls">
+      <div id="inventory-bar" class="inventory">
+        <!-- Badges generated dynamically -->
+      </div>
+    </div>
+    <div class="right-controls">
+      <button class="top-btn" onclick="openStatsModal()">🏆 战绩</button>
+      <button class="top-btn" onclick="openSettingsModal()">⚙️ 设置</button>
+      <button class="top-btn primary" onclick="initGame()">🔄 重新生成</button>
+    </div>
+  </div>
+
+  <!-- Canvas -->
+  <div id="canvas-wrap">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Message / Dialogue Modal -->
+    <div id="modal-overlay" class="modal-overlay">
+      <div class="modal-card">
+        <div id="modal-icon">🍙</div>
+        <div id="modal-title">发现道具！</div>
+        <div id="modal-body">……</div>
+        <button id="modal-btn" class="action-btn" onclick="closeModal()">收下啦喵！</button>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-overlay" class="modal-overlay">
+      <div class="modal-card">
+        <div style="font-size: 17px; font-weight: bold; color: #f6d365; margin-bottom: 14px;">🛠️ 迷宫设置</div>
+        
+        <!-- Difficulty Selection -->
+        <div class="settings-section">
+          <div class="settings-title">🎯 选择迷宫难度</div>
+          <div class="settings-grid">
+            <div class="opt-card" id="opt-diff-easy" onclick="selectDifficulty('easy')">
+              <div class="opt-main">简单 <span>🌱</span></div>
+              <div class="opt-sub">初级 · 3 样道具</div>
+            </div>
+            <div class="opt-card active" id="opt-diff-normal" onclick="selectDifficulty('normal')">
+              <div class="opt-main">普通 <span>🐾</span></div>
+              <div class="opt-sub">标准 · 4 样道具</div>
+            </div>
+            <div class="opt-card" id="opt-diff-hard" onclick="selectDifficulty('hard')">
+              <div class="opt-main">困难 <span>⚡</span></div>
+              <div class="opt-sub">进阶 · 5 样道具</div>
+            </div>
+            <div class="opt-card" id="opt-diff-expert" onclick="selectDifficulty('expert')">
+              <div class="opt-main">专家 <span>👑</span></div>
+              <div class="opt-sub">超大 · 6 样道具</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Skin Selection -->
+        <div class="settings-section">
+          <div class="settings-title">🐾 选择小猫外观</div>
+          <div class="settings-grid">
+            <div class="opt-card active" id="opt-skin-white" onclick="selectSkin('white')">
+              <div class="opt-main">小白猫 <span>🤍</span></div>
+              <div class="opt-sub">蓝眼睛 · 雪球</div>
+            </div>
+            <div class="opt-card" id="opt-skin-black" onclick="selectSkin('black')">
+              <div class="opt-main">小黑猫 <span>🖤</span></div>
+              <div class="opt-sub">金黄眼 · 玄猫</div>
+            </div>
+            <div class="opt-card" id="opt-skin-calico" onclick="selectSkin('calico')">
+              <div class="opt-main">三花猫 <span>🍂</span></div>
+              <div class="opt-sub">碧绿眼 · 锦鲤</div>
+            </div>
+            <div class="opt-card" id="opt-skin-cow" onclick="selectSkin('cow')">
+              <div class="opt-main">奶牛猫 <span>🥛</span></div>
+              <div class="opt-sub">琥珀眼 · 警长</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:center; gap:10px; margin-top:8px;">
+          <button class="action-btn" onclick="saveSettingsAndRestart()">保存并重置迷宫</button>
+          <button class="action-btn" style="background:#4a5568; color:#fff;" onclick="closeSettingsModal()">仅保存外观</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats Modal -->
+    <div id="stats-overlay" class="modal-overlay">
+      <div class="modal-card">
+        <div style="font-size: 17px; font-weight: bold; color: #f6d365; margin-bottom: 12px;">🏆 小猫咪冒险手账</div>
+        
+        <div class="stats-total-banner">
+          <span>累计投进妈妈怀抱</span>
+          <span id="stat-total-badge" style="font-size:18px; color:#f6d365;">0 次</span>
+        </div>
+
+        <div class="settings-grid" style="margin-bottom: 14px;">
+          <div class="stats-card">
+            <div class="stats-label">🌱 简单难度</div>
+            <div class="stats-val" id="stat-easy">0</div>
+          </div>
+          <div class="stats-card">
+            <div class="stats-label">🐾 普通难度</div>
+            <div class="stats-val" id="stat-normal">0</div>
+          </div>
+          <div class="stats-card">
+            <div class="stats-label">⚡ 困难难度</div>
+            <div class="stats-val" id="stat-hard">0</div>
+          </div>
+          <div class="stats-card">
+            <div class="stats-label">👑 专家难度</div>
+            <div class="stats-val" id="stat-expert">0</div>
+          </div>
+        </div>
+
+        <div style="font-size: 12px; color: #cbd5e0; line-height: 1.6; margin-bottom: 16px; background: rgba(0,0,0,0.25); padding: 8px 12px; border-radius: 8px; text-align: left;">
+          <i>“不管是第几次，每次看到你穿过曲折的迷宫扑向我，我都已经把软乎乎的羊毛毛毯和热牛奶准备好了。”</i>
+          <div style="text-align: right; color: #c9a96e; margin-top: 4px;">—— 阿尔瓦妈妈</div>
+        </div>
+
+        <button class="action-btn" onclick="closeStatsModal()">继续冒险喵！</button>
+      </div>
+    </div>
+
+    <!-- On-screen D-pad for mobile -->
+    <div id="dpad">
+      <div class="dbtn" id="d-up">▲</div>
+      <div class="dbtn" id="d-left">◀</div>
+      <div class="dbtn" id="d-right">▶</div>
+      <div class="dbtn" id="d-down">▼</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+  const canvasWrap = document.getElementById("canvas-wrap");
+  const modalOverlay = document.getElementById("modal-overlay");
+  const modalIcon = document.getElementById("modal-icon");
+  const modalTitle = document.getElementById("modal-title");
+  const modalBody = document.getElementById("modal-body");
+  const modalBtn = document.getElementById("modal-btn");
+  const settingsOverlay = document.getElementById("settings-overlay");
+  const statsOverlay = document.getElementById("stats-overlay");
+  const inventoryBar = document.getElementById("inventory-bar");
+
+  // Stats storage
+  const STATS_KEY = "golden_maze_stats_v1";
+  function loadStats() {
+    try {
+      const data = localStorage.getItem(STATS_KEY);
+      if (data) return JSON.parse(data);
+    } catch(e) {}
+    return { easy: 0, normal: 0, hard: 0, expert: 0, total: 0 };
+  }
+
+  function recordVictory(diffKey) {
+    const stats = loadStats();
+    stats[diffKey] = (stats[diffKey] || 0) + 1;
+    stats.total = (stats.total || 0) + 1;
+    try {
+      localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+    } catch(e) {}
+    return stats;
+  }
+
+  function openStatsModal() {
+    const stats = loadStats();
+    document.getElementById("stat-easy").textContent = stats.easy || 0;
+    document.getElementById("stat-normal").textContent = stats.normal || 0;
+    document.getElementById("stat-hard").textContent = stats.hard || 0;
+    document.getElementById("stat-expert").textContent = stats.expert || 0;
+    document.getElementById("stat-total-badge").textContent = `${stats.total || 0} 次`;
+    statsOverlay.style.display = 'flex';
+  }
+
+  function closeStatsModal() {
+    statsOverlay.style.display = 'none';
+  }
+
+  // Skin configurations
+  const SKINS = {
+    white: {
+      name: "小雪球",
+      fullName: "纯洁小白猫",
+      color: "#ffffff",
+      eyeColor: "#4299e1",
+      innerEar: "#ffb3ba",
+      noseColor: "#ffb3ba"
+    },
+    black: {
+      name: "小黑猫",
+      fullName: "黄眼睛玄猫",
+      color: "#1e1e24",
+      eyeColor: "#f6e05e",
+      innerEar: "#4a3c42",
+      noseColor: "#2d3748"
+    },
+    calico: {
+      name: "三花猫",
+      fullName: "幸运三花猫",
+      color: "#fdfbf7",
+      eyeColor: "#48bb78",
+      innerEar: "#ffb3ba",
+      noseColor: "#ff99a8"
+    },
+    cow: {
+      name: "奶牛猫",
+      fullName: "活泼奶牛猫",
+      color: "#ffffff",
+      eyeColor: "#ecc94b",
+      innerEar: "#ffb3ba",
+      noseColor: "#ffb3ba"
+    }
+  };
+
+  // Difficulty configurations (dynamic orientation)
+  const DIFFICULTIES = {
+    easy: {
+      name: "简单",
+      landscape: { cols: 15, rows: 11 },
+      portrait:  { cols: 11, rows: 15 },
+      items: [
+        { id: 'ball', name: '小毛球', icon: '🧶', badgeName: '毛球',
+          desc: '你在迷宫转角捡到了漂亮的毛线球！上面还系着一根红丝带，抓起来软乎乎的。' },
+        { id: 'waffle', name: '蜂蜜华夫饼', icon: '🧇', badgeName: '华夫饼',
+          desc: '刚出炉不久的荷兰华夫饼，散发着诱人的焦糖和肉桂甜香。大白猫教授出门前特意放在这里的！' },
+        { id: 'onigiri', name: '黄金海苔肉松饭团', icon: '🍙', badgeName: '黄金饭团',
+          desc: '传说中的终极美味！金黄香脆的肉松铺在顶端，裹着喷香的海苔和软糯的米饭。小猫咪高兴得尾巴摇成了螺旋桨！' }
+      ]
+    },
+    normal: {
+      name: "普通",
+      landscape: { cols: 21, rows: 15 },
+      portrait:  { cols: 15, rows: 21 },
+      items: [
+        { id: 'ball', name: '小毛球', icon: '🧶', badgeName: '毛球',
+          desc: '你在迷宫转角捡到了漂亮的毛线球！上面还系着一根红丝带，抓起来软乎乎的。' },
+        { id: 'fish', name: '脆香小鱼干', icon: '🐟', badgeName: '小鱼干',
+          desc: '莱顿大学电气实验室特供的香脆烤小鱼干，金黄酥脆，散发着大海的气息！' },
+        { id: 'waffle', name: '蜂蜜华夫饼', icon: '🧇', badgeName: '华夫饼',
+          desc: '刚出炉不久的荷兰华夫饼，散发着诱人的焦糖和肉桂甜香。大白猫教授出门前特意放在这里的！' },
+        { id: 'onigiri', name: '黄金海苔肉松饭团', icon: '🍙', badgeName: '黄金饭团',
+          desc: '传说中的终极美味！金黄香脆的肉松铺在顶端，裹着喷香的海苔和软糯的米饭。小猫咪高兴得尾巴摇成了螺旋桨！' }
+      ]
+    },
+    hard: {
+      name: "困难",
+      landscape: { cols: 27, rows: 19 },
+      portrait:  { cols: 19, rows: 27 },
+      items: [
+        { id: 'ball', name: '小毛球', icon: '🧶', badgeName: '毛球',
+          desc: '你在迷宫转角捡到了漂亮的毛线球！上面还系着一根红丝带，抓起来软乎乎的。' },
+        { id: 'fish', name: '脆香小鱼干', icon: '🐟', badgeName: '小鱼干',
+          desc: '莱顿大学电气实验室特供的香脆烤小鱼干，金黄酥脆，散发着大海的气息！' },
+        { id: 'milk', name: '温热鲜牛奶', icon: '🥛', badgeName: '温牛奶',
+          desc: '装在精致小瓷碟里的热牛奶，表面还结着一层香浓的奶皮，温度正正好可以舔！' },
+        { id: 'waffle', name: '蜂蜜华夫饼', icon: '🧇', badgeName: '华夫饼',
+          desc: '刚出炉不久的荷兰华夫饼，散发着诱人的焦糖和肉桂甜香。大白猫教授出门前特意放在这里的！' },
+        { id: 'onigiri', name: '黄金海苔肉松饭团', icon: '🍙', badgeName: '黄金饭团',
+          desc: '传说中的终极美味！金黄香脆的肉松铺在顶端，裹着喷香的海苔和软糯的米饭。小猫咪高兴得尾巴摇成了螺旋桨！' }
+      ]
+    },
+    expert: {
+      name: "专家",
+      landscape: { cols: 33, rows: 23 },
+      portrait:  { cols: 21, rows: 31 },
+      items: [
+        { id: 'ball', name: '小毛球', icon: '🧶', badgeName: '毛球',
+          desc: '你在迷宫转角捡到了漂亮的毛线球！上面还系着一根红丝带，抓起来软乎乎的。' },
+        { id: 'fish', name: '脆香小鱼干', icon: '🐟', badgeName: '小鱼干',
+          desc: '莱顿大学电气实验室特供的香脆烤小鱼干，金黄酥脆，散发着大海的气息！' },
+        { id: 'catnip', name: '新鲜猫薄荷', icon: '🌿', badgeName: '猫薄荷',
+          desc: '阿尔瓦在办公室窗台上精心培育的水培猫薄荷，闻一口就让小猫咪舒服得直打滚！' },
+        { id: 'milk', name: '温热鲜牛奶', icon: '🥛', badgeName: '温牛奶',
+          desc: '装在精致小瓷碟里的热牛奶，表面还结着一层香浓的奶皮，温度正正好可以舔！' },
+        { id: 'waffle', name: '蜂蜜华夫饼', icon: '🧇', badgeName: '华夫饼',
+          desc: '刚出炉不久的荷兰华夫饼，散发着诱人的焦糖和肉桂甜香。大白猫教授出门前特意放在这里的！' },
+        { id: 'onigiri', name: '黄金海苔肉松饭团', icon: '🍙', badgeName: '黄金饭团',
+          desc: '传说中的终极美味！金黄香脆的肉松铺在顶端，裹着喷香的海苔和软糯的米饭。小猫咪高兴得尾巴摇成了螺旋桨！' }
+      ]
+    }
+  };
+
+  let currentSkin = 'white';
+  let currentDiff = 'normal';
+  let tempSkin = 'white';
+  let tempDiff = 'normal';
+
+  function openSettingsModal() {
+    tempSkin = currentSkin;
+    tempDiff = currentDiff;
+    updateSettingsUI();
+    settingsOverlay.style.display = 'flex';
+  }
+
+  function closeSettingsModal() {
+    currentSkin = tempSkin;
+    settingsOverlay.style.display = 'none';
+  }
+
+  function saveSettingsAndRestart() {
+    currentSkin = tempSkin;
+    currentDiff = tempDiff;
+    settingsOverlay.style.display = 'none';
+    initGame();
+  }
+
+  function selectDifficulty(diffKey) {
+    tempDiff = diffKey;
+    updateSettingsUI();
+  }
+
+  function selectSkin(skinKey) {
+    tempSkin = skinKey;
+    updateSettingsUI();
+  }
+
+  function updateSettingsUI() {
+    document.querySelectorAll('[id^="opt-diff-"]').forEach(el => el.classList.remove('active'));
+    const dCard = document.getElementById('opt-diff-' + tempDiff);
+    if (dCard) dCard.classList.add('active');
+
+    document.querySelectorAll('[id^="opt-skin-"]').forEach(el => el.classList.remove('active'));
+    const sCard = document.getElementById('opt-skin-' + tempSkin);
+    if (sCard) sCard.classList.add('active');
+  }
+
+  // Maze State
+  let COLS = 21;
+  let ROWS = 15;
+  let CELL_SIZE = 30;
+  let CELL_W = 30;
+  let CELL_H = 30;
+
+  let grid = [];
+  let player = {
+    x: 1,
+    y: 1,
+    targetX: 1,
+    targetY: 1,
+    px: 0,
+    py: 0,
+    moving: false,
+    dir: 'right'
+  };
+
+  let items = [];
+  let collected = {};
+  let gate = { x: 0, y: 0, open: false };
+  let momCat = { x: 0, y: 0 };
+  let victory = false;
+
+  // Responsive Canvas Resize keeping 1:1 square cells
+  function resizeCanvas() {
+    const wrapW = canvasWrap.clientWidth;
+    const wrapH = canvasWrap.clientHeight;
+    if (!wrapW || !wrapH) return;
+
+    // Determine grid size based on aspect ratio
+    const diffConfig = DIFFICULTIES[currentDiff];
+    const isPortrait = wrapH > wrapW;
+    const sizeConfig = isPortrait ? diffConfig.portrait : diffConfig.landscape;
+    
+    // Only update COLS/ROWS if changed
+    if (COLS !== sizeConfig.cols || ROWS !== sizeConfig.rows) {
+      COLS = sizeConfig.cols;
+      ROWS = sizeConfig.rows;
+      // Need re-generate if orientation flipped
+      initGame();
+      return;
+    }
+
+    // Keep strict square tiles without distortion
+    const size = Math.floor(Math.min((wrapW - 8) / COLS, (wrapH - 8) / ROWS));
+    CELL_SIZE = Math.max(14, size);
+    CELL_W = CELL_SIZE;
+    CELL_H = CELL_SIZE;
+
+    canvas.width = COLS * CELL_SIZE;
+    canvas.height = ROWS * CELL_SIZE;
+    canvas.style.width = canvas.width + "px";
+    canvas.style.height = canvas.height + "px";
+
+    player.px = player.x * CELL_SIZE;
+    player.py = player.y * CELL_SIZE;
+  }
+  window.addEventListener("resize", resizeCanvas);
+
+  function checkMobile() {
+    const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    const dpad = document.getElementById("dpad");
+    if (isTouch) dpad.style.display = "block";
+  }
+
+  // Maze Generator (DFS Recursive Backtracker)
+  function generateMaze(cols, rows) {
+    const m = [];
+    for (let r = 0; r < rows; r++) {
+      m[r] = [];
+      for (let c = 0; c < cols; c++) {
+        m[r][c] = 1;
+      }
+    }
+
+    const stack = [];
+    m[1][1] = 0;
+    stack.push({ r: 1, c: 1 });
+
+    const dirs = [
+      { dr: -2, dc: 0 },
+      { dr: 2, dc: 0 },
+      { dr: 0, dc: -2 },
+      { dr: 0, dc: 2 }
+    ];
+
+    while (stack.length > 0) {
+      const cur = stack[stack.length - 1];
+      const neighbors = [];
+
+      for (let d of dirs) {
+        const nr = cur.r + d.dr;
+        const nc = cur.c + d.dc;
+        if (nr > 0 && nr < rows - 1 && nc > 0 && nc < cols - 1 && m[nr][nc] === 1) {
+          neighbors.push({ r: nr, c: nc, wr: cur.r + d.dr / 2, wc: cur.c + d.dc / 2 });
+        }
+      }
+
+      if (neighbors.length > 0) {
+        const chosen = neighbors[Math.floor(Math.random() * neighbors.length)];
+        m[chosen.wr][chosen.wc] = 0;
+        m[chosen.r][chosen.c] = 0;
+        stack.push({ r: chosen.r, c: chosen.c });
+      } else {
+        stack.pop();
+      }
+    }
+    return m;
+  }
+
+  // Find Dead Ends
+  function findDeadEndsWithDist(m, cols, rows) {
+    const deadEnds = [];
+    const distMap = [];
+    for (let r = 0; r < rows; r++) {
+      distMap[r] = new Array(cols).fill(-1);
+    }
+
+    const queue = [{ r: 1, c: 1, d: 0 }];
+    distMap[1][1] = 0;
+    const dirs = [
+      { dr: -1, dc: 0 }, { dr: 1, dc: 0 }, { dr: 0, dc: -1 }, { dr: 0, dc: 1 }
+    ];
+
+    while (queue.length > 0) {
+      const cur = queue.shift();
+      for (let d of dirs) {
+        const nr = cur.r + d.dr;
+        const nc = cur.c + d.dc;
+        if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && m[nr][nc] === 0 && distMap[nr][nc] === -1) {
+          distMap[nr][nc] = cur.d + 1;
+          queue.push({ r: nr, c: nc, d: cur.d + 1 });
+        }
+      }
+    }
+
+    for (let r = 1; r < rows - 1; r++) {
+      for (let c = 1; c < cols - 1; c++) {
+        if (m[r][c] === 0 && !(r === 1 && c === 1)) {
+          let degree = 0;
+          for (let d of dirs) {
+            if (m[r + d.dr][c + d.dc] === 0) degree++;
+          }
+          if (degree === 1) {
+            deadEnds.push({ x: c, y: r, dist: distMap[r][c] });
+          }
+        }
+      }
+    }
+
+    deadEnds.sort((a, b) => b.dist - a.dist);
+    return deadEnds;
+  }
+
+  // Initialize Game State
+  function initGame() {
+    const wrapW = canvasWrap.clientWidth || 800;
+    const wrapH = canvasWrap.clientHeight || 600;
+    const isPortrait = wrapH > wrapW;
+
+    const diffConfig = DIFFICULTIES[currentDiff];
+    const sizeConfig = isPortrait ? diffConfig.portrait : diffConfig.landscape;
+    COLS = sizeConfig.cols;
+    ROWS = sizeConfig.rows;
+
+    const size = Math.floor(Math.min((wrapW - 8) / COLS, (wrapH - 8) / ROWS));
+    CELL_SIZE = Math.max(14, size);
+    CELL_W = CELL_SIZE;
+    CELL_H = CELL_SIZE;
+
+    canvas.width = COLS * CELL_SIZE;
+    canvas.height = ROWS * CELL_SIZE;
+    canvas.style.width = canvas.width + "px";
+    canvas.style.height = canvas.height + "px";
+
+    const requiredItemsCount = diffConfig.items.length;
+    let deadEnds = [];
+    while (deadEnds.length < requiredItemsCount + 1) {
+      grid = generateMaze(COLS, ROWS);
+      deadEnds = findDeadEndsWithDist(grid, COLS, ROWS);
+    }
+
+    player.x = 1;
+    player.y = 1;
+    player.targetX = 1;
+    player.targetY = 1;
+    player.px = player.x * CELL_SIZE;
+    player.py = player.y * CELL_SIZE;
+    player.dir = 'right';
+
+    // Mom Cat and Gate placed at farthest dead end
+    const momSpot = deadEnds[0];
+    gate.x = momSpot.x;
+    gate.y = momSpot.y;
+    gate.open = false;
+
+    momCat.x = momSpot.x;
+    momCat.y = momSpot.y;
+
+    // Items
+    collected = {};
+    const itemCandidates = deadEnds.slice(1).sort(() => Math.random() - 0.5);
+    items = diffConfig.items.map((itemDef, idx) => {
+      collected[itemDef.id] = false;
+      return {
+        ...itemDef,
+        x: itemCandidates[idx].x,
+        y: itemCandidates[idx].y,
+        collected: false
+      };
+    });
+
+    victory = false;
+    renderInventoryBadges();
+    closeModal();
+  }
+
+  function renderInventoryBadges() {
+    inventoryBar.innerHTML = '';
+    items.forEach(it => {
+      const b = document.createElement('div');
+      b.id = `badge-${it.id}`;
+      b.className = 'item-badge' + (it.collected ? ' obtained' : '');
+      b.textContent = `${it.icon} ${it.badgeName} (${it.collected ? 1 : 0}/1)`;
+      inventoryBar.appendChild(b);
+    });
+  }
+
+  function updateBadges() {
+    let allCollected = true;
+    items.forEach(it => {
+      const b = document.getElementById(`badge-${it.id}`);
+      if (b) {
+        b.className = 'item-badge' + (it.collected ? ' obtained' : '');
+        b.textContent = `${it.icon} ${it.badgeName} (${it.collected ? 1 : 0}/1)`;
+      }
+      if (!it.collected) allCollected = false;
+    });
+
+    if (allCollected) {
+      gate.open = true;
+    }
+  }
+
+  function showModal(icon, title, body, btnText = "收下啦喵！") {
+    modalIcon.textContent = icon;
+    modalTitle.textContent = title;
+    modalBody.innerHTML = body;
+    modalBtn.textContent = btnText;
+    modalOverlay.style.display = "flex";
+  }
+
+  function closeModal() {
+    modalOverlay.style.display = "none";
+  }
+
+  // Movement Logic
+  function movePlayer(dx, dy) {
+    if (modalOverlay.style.display === "flex" || settingsOverlay.style.display === "flex" || statsOverlay.style.display === "flex") return;
+    if (player.moving) return;
+
+    const nx = player.x + dx;
+    const ny = player.y + dy;
+
+    if (dx > 0) player.dir = 'right';
+    if (dx < -0.1) player.dir = 'left';
+
+    // Gate collision
+    if (nx === gate.x && ny === gate.y && !gate.open) {
+      const catName = SKINS[currentSkin].name;
+      const uncollectedNames = items.filter(it => !it.collected).map(it => `<b>${it.name}</b>`).join("、");
+      showModal("🔒", "青铜雕花密码门",
+        `大门紧紧锁着，门扉上刻着字迹工整的荷兰语告示：<br><br><i>“亲爱的小猫咪【${catName}】，大白猫妈妈就在门后的书房等你哦。请先在迷宫里把${uncollectedNames}全都收集齐，机关才会自动解开！”</i>`,
+        "我知道啦！"
+      );
+      return;
+    }
+
+    if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS && grid[ny][nx] === 0) {
+      player.targetX = nx;
+      player.targetY = ny;
+      player.moving = true;
+    }
+  }
+
+  // Keyboard
+  window.addEventListener("keydown", (e) => {
+    const k = e.key.toLowerCase();
+    if (k === 'w' || k === 'arrowup') movePlayer(0, -1);
+    else if (k === 's' || k === 'arrowdown') movePlayer(0, 1);
+    else if (k === 'a' || k === 'arrowleft') movePlayer(-1, 0);
+    else if (k === 'd' || k === 'arrowright') movePlayer(1, 0);
+    else if (k === ' ' || k === 'escape') {
+      closeModal();
+      closeSettingsModal();
+      closeStatsModal();
+    }
+  });
+
+  // Mobile D-Pad Buttons
+  const setupTouch = (el, dx, dy) => {
+    const trigger = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      movePlayer(dx, dy);
+    };
+    el.addEventListener("touchstart", trigger, { passive: false });
+    el.addEventListener("mousedown", trigger);
+  };
+  setupTouch(document.getElementById("d-up"), 0, -1);
+  setupTouch(document.getElementById("d-down"), 0, 1);
+  setupTouch(document.getElementById("d-left"), -1, 0);
+  setupTouch(document.getElementById("d-right"), 1, 0);
+
+  // Touch Swipe on Canvas
+  let touchStartX = 0;
+  let touchStartY = 0;
+  canvasWrap.addEventListener("touchstart", (e) => {
+    if (e.target.closest("#dpad")) return;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+
+  canvasWrap.addEventListener("touchend", (e) => {
+    if (e.target.closest("#dpad")) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    if (Math.abs(dx) < 18 && Math.abs(dy) < 18) return;
+
+    if (Math.abs(dx) > Math.abs(dy)) {
+      movePlayer(dx > 0 ? 1 : -1, 0);
+    } else {
+      movePlayer(0, dy > 0 ? 1 : -1);
+    }
+  }, { passive: true });
+
+  // Game Loop: Update
+  function update() {
+    if (player.moving) {
+      const tx = player.targetX * CELL_SIZE;
+      const ty = player.targetY * CELL_SIZE;
+      const speed = Math.max(3.0, CELL_SIZE * 0.16);
+
+      const dist = Math.hypot(tx - player.px, ty - player.py);
+      if (dist <= speed) {
+        player.px = tx;
+        player.py = ty;
+        player.x = player.targetX;
+        player.y = player.targetY;
+        player.moving = false;
+        checkTileTrigger();
+      } else {
+        const angle = Math.atan2(ty - player.py, tx - player.px);
+        player.px += Math.cos(angle) * speed;
+        player.py += Math.sin(angle) * speed;
+      }
+    }
+  }
+
+  function checkTileTrigger() {
+    // Check items
+    items.forEach(it => {
+      if (!it.collected && it.x === player.x && it.y === player.y) {
+        it.collected = true;
+        collected[it.id] = true;
+        updateBadges();
+
+        if (gate.open) {
+          showModal(it.icon, `获得【${it.name}】！`, `${it.desc}<br><br><b style="color:#a8e6cf">✨ 机关咔嗒一声解开了！迷宫终点的大门已敞开，快去找大白猫妈妈吧！</b>`);
+        } else {
+          showModal(it.icon, `获得【${it.name}】！`, it.desc);
+        }
+      }
+    });
+
+    // Check Victory (Arrive at Mom Cat)
+    if (player.x === momCat.x && player.y === momCat.y && gate.open && !victory) {
+      victory = true;
+      const catName = SKINS[currentSkin].name;
+      const diffName = DIFFICULTIES[currentDiff].name;
+      const stats = recordVictory(currentDiff);
+      const diffCount = stats[currentDiff] || 1;
+
+      showModal("🎉", "大圆满！扑进妈妈怀里！",
+        `（阿尔瓦优雅地蹲下身，修长柔软的白毛爪子把你整个托起来拥进怀里，用下巴轻轻蹭着你的耳朵）<br><br>` +
+        `<i>“太棒了我的聪明小客人【${catName}】！这已经是你第 <b>${diffCount}</b> 次成功通关【${diffName}难度】啦！<br><br>` +
+        `快把小肚子翻过来，妈妈抱在膝盖上给你好好揉揉，温热的牛奶、软乎乎的羊毛垫子都准备好了，咱们一起在书房里享用香喷喷的黄金饭团吧。”</i>`,
+        "抱紧大白猫妈妈~❤️"
+      );
+    }
+  }
+
+  // Render
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // 1. Draw Maze
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const x = c * CELL_SIZE;
+        const y = r * CELL_SIZE;
+
+        if (grid[r] && grid[r][c] === 1) {
+          // Brick Wall
+          ctx.fillStyle = "#4a3528";
+          ctx.fillRect(x, y, CELL_SIZE, CELL_SIZE);
+          ctx.fillStyle = "#5c4333";
+          ctx.fillRect(x + 1, y + 1, CELL_SIZE - 2, CELL_SIZE - 2);
+          // Highlight
+          ctx.fillStyle = "#6d503d";
+          ctx.fillRect(x + 1, y + 1, CELL_SIZE - 2, Math.max(2, CELL_SIZE * 0.15));
+        } else {
+          // Floor Carpet pattern
+          ctx.fillStyle = "#2c251f";
+          ctx.fillRect(x, y, CELL_SIZE, CELL_SIZE);
+          ctx.strokeStyle = "#382e25";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 0.5, y + 0.5, CELL_SIZE - 1, CELL_SIZE - 1);
+        }
+      }
+    }
+
+    // 2. Start Flag
+    const flagFontSize = Math.max(10, Math.min(16, CELL_SIZE * 0.45));
+    ctx.font = `${flagFontSize}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.fillText("🚩", CELL_SIZE / 2, CELL_SIZE / 2 + flagFontSize * 0.35);
+
+    // 3. Gate
+    const gx = gate.x * CELL_SIZE;
+    const gy = gate.y * CELL_SIZE;
+    if (!gate.open) {
+      ctx.fillStyle = "#8c6d46";
+      ctx.fillRect(gx + 2, gy + 2, CELL_SIZE - 4, CELL_SIZE - 4);
+      ctx.strokeStyle = "#d4af37";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(gx + 3, gy + 3, CELL_SIZE - 6, CELL_SIZE - 6);
+      const lockFontSize = Math.max(10, Math.min(16, CELL_SIZE * 0.45));
+      ctx.font = `${lockFontSize}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillText("🔒", gx + CELL_SIZE / 2, gy + CELL_SIZE / 2 + lockFontSize * 0.35);
+    } else {
+      ctx.fillStyle = "rgba(104, 211, 145, 0.25)";
+      ctx.fillRect(gx, gy, CELL_SIZE, CELL_SIZE);
+      ctx.fillStyle = "#68d391";
+      const openFontSize = Math.max(8, Math.min(12, CELL_SIZE * 0.3));
+      ctx.font = `${openFontSize}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillText("✨门开", gx + CELL_SIZE / 2, gy + CELL_SIZE / 2 + openFontSize * 0.35);
+    }
+
+    // 4. Draw Items
+    const itemFontSize = Math.max(11, Math.min(22, CELL_SIZE * 0.55));
+    items.forEach(it => {
+      if (!it.collected) {
+        const ix = it.x * CELL_SIZE + CELL_SIZE / 2;
+        const iy = it.y * CELL_SIZE + CELL_SIZE / 2;
+
+        const pulse = Math.sin(Date.now() / 250) * 1.5;
+        const radius = CELL_SIZE * 0.36;
+
+        ctx.fillStyle = "rgba(246, 224, 94, 0.28)";
+        ctx.beginPath();
+        ctx.arc(ix, iy, Math.max(6, radius + pulse), 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "rgba(255, 255, 255, 0.15)";
+        ctx.beginPath();
+        ctx.arc(ix, iy, Math.max(5, radius), 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = `${itemFontSize}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.fillText(it.icon, ix, iy + itemFontSize * 0.35);
+      }
+    });
+
+    // 5. Draw Mom Cat (Alva Lorenz)
+    drawAlvaMomCat(gate.x * CELL_SIZE + CELL_SIZE / 2, gate.y * CELL_SIZE + CELL_SIZE / 2, CELL_SIZE);
+
+    // 6. Draw Player Cat
+    drawPlayerCat(player.px + CELL_SIZE / 2, player.py + CELL_SIZE / 2, player.dir, currentSkin, CELL_SIZE);
+
+    requestAnimationFrame(() => {
+      update();
+      draw();
+    });
+  }
+
+  // Draw Alva Mom Cat
+  function drawAlvaMomCat(x, y, cs) {
+    ctx.save();
+    ctx.translate(x, y);
+    const scale = Math.max(0.4, cs / 38);
+    ctx.scale(scale, scale);
+
+    // Soft Shadow
+    ctx.fillStyle = "rgba(0,0,0,0.18)";
+    ctx.beginPath();
+    ctx.ellipse(0, 12, 15, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Body
+    ctx.fillStyle = "#f0f0f3";
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 13, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tail curving gracefully
+    ctx.strokeStyle = "#e2e2e6";
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(9, 5);
+    ctx.quadraticCurveTo(18, -2, 14, -14);
+    ctx.stroke();
+
+    // Head
+    ctx.beginPath();
+    ctx.arc(-2, -6, 9, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Ears
+    ctx.fillStyle = "#ececee";
+    ctx.beginPath();
+    ctx.moveTo(-9, -12); ctx.lineTo(-6, -19); ctx.lineTo(-2, -13); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(0, -13); ctx.lineTo(4, -19); ctx.lineTo(6, -11); ctx.fill();
+
+    // Monocle on right eye
+    ctx.strokeStyle = "#d4af37";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(2, -7, 3, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Eyes (blue)
+    ctx.fillStyle = "#63b3ed";
+    ctx.beginPath();
+    ctx.arc(2, -7, 1.4, 0, Math.PI * 2);
+    ctx.arc(-4, -7, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Blue ribbon
+    ctx.fillStyle = "#3182ce";
+    ctx.fillRect(-6, 0, 9, 3);
+
+    // Label
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 9px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("阿尔瓦妈妈", 0, -22);
+
+    ctx.restore();
+  }
+
+  // Draw Player Cat
+  function drawPlayerCat(x, y, dir, skinKey, cs) {
+    ctx.save();
+    ctx.translate(x, y);
+    const scale = Math.max(0.4, cs / 36);
+    ctx.scale(scale, scale);
+
+    const skin = SKINS[skinKey] || SKINS.white;
+
+    // Label
+    ctx.fillStyle = "#f6e05e";
+    ctx.font = "bold 9px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(skin.name, 0, -18);
+
+    if (dir === 'left') ctx.scale(-1, 1);
+
+    // Shadow
+    ctx.fillStyle = "rgba(0,0,0,0.18)";
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 11, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 1. Main Body
+    ctx.fillStyle = skin.color;
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 10, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Specific Skin Body Patterns
+    if (skinKey === 'calico') {
+      ctx.fillStyle = "#dd6b20";
+      ctx.beginPath();
+      ctx.ellipse(-2, -1, 5, 4, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#2d3748";
+      ctx.beginPath();
+      ctx.ellipse(4, 3, 4, 3, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (skinKey === 'cow') {
+      ctx.fillStyle = "#1a202c";
+      ctx.beginPath();
+      ctx.ellipse(-3, 0, 6, 6, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.ellipse(2, 4, 5, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 2. Head
+    ctx.fillStyle = skin.color;
+    ctx.beginPath();
+    ctx.arc(6, -4, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Head patterns
+    if (skinKey === 'calico') {
+      ctx.fillStyle = "#dd6b20";
+      ctx.beginPath();
+      ctx.arc(4, -7, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#2d3748";
+      ctx.beginPath();
+      ctx.arc(8, -8, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (skinKey === 'cow') {
+      ctx.fillStyle = "#1a202c";
+      ctx.beginPath();
+      ctx.arc(4, -6, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(9, -3, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. Ears
+    let earColor = skin.color;
+    if (skinKey === 'calico') earColor = "#dd6b20";
+    if (skinKey === 'cow') earColor = "#1a202c";
+
+    ctx.fillStyle = earColor;
+    ctx.beginPath();
+    ctx.moveTo(3, -9); ctx.lineTo(5, -15); ctx.lineTo(8, -10); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(7, -9); ctx.lineTo(10, -14); ctx.lineTo(12, -8); ctx.fill();
+
+    // Inner Ears
+    ctx.fillStyle = skin.innerEar;
+    ctx.beginPath();
+    ctx.moveTo(4, -10); ctx.lineTo(5, -13); ctx.lineTo(7, -10); ctx.fill();
+
+    // 4. Eyes
+    ctx.fillStyle = skin.eyeColor;
+    ctx.beginPath();
+    ctx.arc(8, -5, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (skinKey === 'black') {
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(8, -6, 0.6, 2.2);
+    }
+
+    // 5. Wagging Tail
+    const tailAnim = Math.sin(Date.now() / 200) * 3;
+    let tailColor = skin.color;
+    if (skinKey === 'calico') tailColor = "#2d3748";
+    if (skinKey === 'cow') tailColor = "#1a202c";
+
+    ctx.strokeStyle = tailColor;
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-7, 2);
+    ctx.quadraticCurveTo(-12, -8 + tailAnim, -9, -15);
+    ctx.stroke();
+
+    // 6. Nose
+    ctx.fillStyle = skin.noseColor;
+    ctx.fillRect(11, -4, 1.8, 1.8);
+
+    ctx.restore();
+  }
+
+  // Start game
+  checkMobile();
+  initGame();
+  draw();
+</script>
+
+</body>
+</html>

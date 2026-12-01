@@ -1,16 +1,23 @@
 [
   {
-    "file": "https://alva-lorenz.top/",
+    "file": "/minigames/cat-walk/",
     "title": "莱顿运河畔 · 猫咪漫步",
     "desc": "沿着运河慢慢走，看猫走过桥、屋檐和黄昏。心情不好的时候，里面还有个姓塞曼的可以打。",
     "tag": "漫步 · 发泄",
     "order": 0
   },
   {
-    "file": "https://alva-lorenz.top/minigames/lab_idle/",
+    "file": "/minigames/lab_idle/",
     "title": "永动轮实验室日常 · 小猫监督官",
     "desc": "十九世纪末的出租屋，两个学生和一只猫。他们想造一台永动的机器，代价是每一个天亮。",
     "tag": "放置 · 养成",
     "order": 2
+  },
+  {
+    "file": "/minigames/maze/",
+    "title": "小猫咪的大冒险 · 寻找黄金饭团与大白猫妈妈",
+    "desc": "小猫在迷宫里找黄金饭团，一路往大白猫妈妈那儿走。方向键或滑动屏幕操作，边走边收集，成绩记在本机。",
+    "tag": "迷宫 · 冒险",
+    "order": 1
   }
 ]

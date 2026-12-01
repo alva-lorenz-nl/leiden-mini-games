@@ -314,6 +314,43 @@ function confirmHardReset() {
   hardReset();
 }
 
+// --- 站点迁移通知（迁往 luca.alva-lorenz.top/idle-game/） ---
+const MIGRATE_URL = 'https://luca.alva-lorenz.top/idle-game/';
+const MIGRATE_SEEN_KEY = 'luca_migrate_notice_seen_v1';
+
+function openMigrateModal() {
+  const el = document.getElementById('migrateModal');
+  if (el) el.style.display = 'flex';
+}
+
+function closeMigrateModal() {
+  const el = document.getElementById('migrateModal');
+  if (el) el.style.display = 'none';
+  try { sessionStorage.setItem(MIGRATE_SEEN_KEY, '1'); } catch (e) {}
+}
+
+function handleMigrateExport() {
+  saveGame();
+  const b64 = exportSaveString();
+  const box = document.getElementById('migrateSaveBox');
+  if (box) { box.value = b64; box.focus(); box.select(); }
+  const legacy = document.getElementById('saveDataBox');
+  if (legacy) legacy.value = b64;
+  addLog('📋 已导出 Base64 存档，准备迁移到新实验室。');
+  copyToClipboard(b64, '存档代码已复制！去新站点「设置 → 存档管理」粘贴导入即可。');
+}
+
+function goMigrateSite() {
+  try { sessionStorage.setItem(MIGRATE_SEEN_KEY, '1'); } catch (e) {}
+  window.open(MIGRATE_URL, '_blank', 'noopener');
+}
+
+function maybeShowMigrateNotice() {
+  let seen = false;
+  try { seen = sessionStorage.getItem(MIGRATE_SEEN_KEY) === '1'; } catch (e) {}
+  if (!seen) openMigrateModal();
+}
+
 function openChangelogModal() {
   const box = document.getElementById('changelogContainer');
   box.innerHTML = (COPY.changelog || []).map(entry => `
@@ -2305,6 +2342,9 @@ function initGame() {
 
   window._tickIntervalId = setInterval(tick, 100);
   window._saveIntervalId = setInterval(saveGame, 3000);
+
+  // 迁移通知：避开离线报告弹窗，稍后弹出
+  setTimeout(maybeShowMigrateNotice, offlineReport ? 2600 : 700);
 }
 
 window.addEventListener('DOMContentLoaded', initGame);
