@@ -303,7 +303,8 @@
    重生：记忆碎片永久加成
    ============================================================ */
 
-const SAVE_KEY = 'leiden_lab_idle_v1';
+const SAVE_KEY = 'leiden_lab_idle_classic_v1';
+const LEGACY_KEY = 'leiden_lab_idle_v1';
 
 /* ---------- 数据 ---------- */
 // 赫尔曼：抬高产出，同时抬高发热
@@ -531,7 +532,20 @@ function save(){
 }
 function load(){
   try{
-    const raw = localStorage.getItem(SAVE_KEY);
+    let raw = localStorage.getItem(SAVE_KEY);
+    let fromLegacy = false;
+    if(!raw){
+      // 旧版曾与新版共用同一个存档键，只有确认是旧版存档时才迁移，避免抢走新版进度
+      const old = localStorage.getItem(LEGACY_KEY);
+      if(old){
+        try{
+          const o = JSON.parse(old);
+          const isNewSave = o && typeof o === 'object' &&
+            ('cycle' in o || 'ach' in o || 'nights' in o || 'route' in o || 'snapshot' in o || 'm8pick' in o || 'challenge' in o);
+          if(o && typeof o === 'object' && !isNewSave){ raw = old; fromLegacy = true; }
+        }catch(e){}
+      }
+    }
     if(!raw) return false;
     const d = JSON.parse(raw);
     if(!d || typeof d !== 'object') return false;
@@ -542,6 +556,7 @@ function load(){
     if(Array.isArray(d.log)) S.log = d.log.slice(0,80);
     if(Array.isArray(d.buffs)) S.buffs = d.buffs.filter(b=>b && b.until > now());
     S.stab = Math.max(0, Math.min(100, S.stab));
+    if(fromLegacy) save();
     return true;
   }catch(e){ return false; }
 }
