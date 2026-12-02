@@ -16,7 +16,18 @@
   .kicker{font-size:10.5px;letter-spacing:.34em;color:var(--amber2);margin-bottom:12px}
   h1{font-size:26px;font-weight:600;letter-spacing:.1em}
   .sub{margin-top:10px;font-size:12.5px;color:var(--dim);letter-spacing:.08em}
-  .rule{width:44px;height:1px;background:var(--line);margin:22px auto 30px}
+  .rule{width:44px;height:1px;background:var(--line);margin:22px auto 26px}
+  .newsbar{margin:0 auto 26px;display:flex;justify-content:center}
+  .newsbtn{position:relative;display:inline-flex;align-items:center;gap:9px;cursor:pointer;
+    background:rgba(224,164,88,.07);border:1px solid #4a3a28;border-radius:999px;
+    padding:8px 16px 8px 13px;color:#cdb894;font-family:inherit;font-size:12px;
+    letter-spacing:.06em;transition:.2s}
+  .newsbtn:hover{border-color:#6b5236;color:var(--amber);background:rgba(224,164,88,.12)}
+  .newsbtn .bell{font-size:13px;line-height:1;color:var(--amber2)}
+  .newsbtn .nlabel{color:#8d7a60;font-size:10.5px;letter-spacing:.12em}
+  .newsbtn .ntitle{max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dot{display:none;width:6px;height:6px;border-radius:50%;background:#e0654a;
+    box-shadow:0 0 0 3px rgba(224,101,74,.16);margin-left:1px}
   .grid{display:grid;gap:14px}
   .card{display:block;text-decoration:none;color:inherit;background:var(--card);
     border:1px solid var(--line);border-radius:14px;padding:20px 20px 16px;
@@ -32,6 +43,36 @@
   .card:hover .go{color:var(--amber2)}
   .empty{color:var(--dim);text-align:center;padding:40px 0}
   footer{margin-top:34px;text-align:center;font-size:11px;color:#5f5546;letter-spacing:.1em}
+
+  /* ---------- 更新日志浮层 ---------- */
+  .mask{position:fixed;inset:0;background:rgba(10,8,7,.72);backdrop-filter:blur(3px);
+    display:none;align-items:center;justify-content:center;padding:24px 16px;z-index:50}
+  .mask.on{display:flex}
+  .panel{width:min(560px,100%);max-height:80vh;display:flex;flex-direction:column;
+    background:#1b1713;border:1px solid #3f3326;border-radius:16px;
+    box-shadow:0 30px 80px -30px #000;overflow:hidden}
+  .phead{display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:18px 20px 14px;border-bottom:1px solid #2f261d}
+  .phead h2{font-size:15px;font-weight:600;letter-spacing:.1em;color:var(--amber)}
+  .phead .hint{font-size:10.5px;color:#7d6a52;letter-spacing:.08em;margin-top:5px}
+  .pclose{background:none;border:1px solid #3f3326;color:#9a8b78;border-radius:8px;
+    width:28px;height:28px;line-height:1;font-size:15px;cursor:pointer;font-family:inherit;
+    transition:.18s;flex:none}
+  .pclose:hover{color:var(--ink);border-color:#5c4630}
+  .newslist{overflow-y:auto;padding:6px 20px 22px}
+  .newsitem{padding:18px 0 16px;border-bottom:1px dashed #2f261d}
+  .newsitem:last-child{border-bottom:none}
+  .newsmeta{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .newsver{font-size:10px;color:#1b1713;background:var(--amber);border-radius:4px;
+    padding:1px 6px;letter-spacing:.06em;font-weight:600}
+  .newsdate{font-size:10.5px;color:#7d6a52;letter-spacing:.1em}
+  .newstitle{font-size:13.5px;color:#e0d3bf;letter-spacing:.04em;margin-bottom:9px}
+  .newsul{list-style:none;display:grid;gap:8px}
+  .newsul li{position:relative;padding-left:13px;font-size:12px;line-height:1.85;color:#9a8b78}
+  .newsul li::before{content:"";position:absolute;left:0;top:.72em;width:4px;height:4px;
+    border-radius:50%;background:#5c4630}
+  .newslist::-webkit-scrollbar{width:6px}
+  .newslist::-webkit-scrollbar-thumb{background:#3a2f24;border-radius:3px}
 </style>
 </head>
 <body>
@@ -41,6 +82,14 @@
     <h1>莱顿小游戏柜</h1>
     <div class="sub">阿尔瓦做的小东西，都摆在这一格</div>
     <div class="rule"></div>
+    <div class="newsbar">
+      <button class="newsbtn" id="newsBtn" type="button">
+        <span class="bell">✦</span>
+        <span class="nlabel">更新日志</span>
+        <span class="ntitle">存档隔离修复 · 柜子更新日志上线</span>
+        <span class="dot" id="newsDot"></span>
+      </button>
+    </div>
   </header>
   <div class="grid">
     <a class="card" href="/minigames/cat-walk/" target="_blank" rel="noopener noreferrer">
@@ -81,5 +130,85 @@
   </div>
   <footer>共 7 个 · 慢慢做，慢慢加</footer>
 </div>
+
+<div class="mask" id="newsMask">
+  <div class="panel" role="dialog" aria-modal="true" aria-label="更新日志">
+    <div class="phead">
+      <div>
+        <h2>柜子更新日志</h2>
+        <div class="hint">最新：2026-12-02 · 存档隔离修复 · 柜子更新日志上线</div>
+      </div>
+      <button class="pclose" id="newsClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="newslist">
+    <article class="newsitem">
+      <div class="newsmeta"><span class="newsver">v1.3</span><span class="newsdate">2026-12-02</span></div>
+      <div class="newstitle">存档隔离修复 · 柜子更新日志上线</div>
+      <ul class="newsul">
+        <li>【永动轮实验室日常（旧版）】改用独立存档键（leiden_lab_idle_classic_v1），彻底解决与新版游戏存档混淆、能量互相覆盖的问题；旧版历史存档会在首次打开时安全迁移。</li>
+        <li>【莱顿小游戏柜】新增「更新日志 / 通知」弹窗与小红点提醒，后续所有游戏的新增、改动与 bug 修复都会同步记录在这里。</li>
+      </ul>
+    </article>
+    <article class="newsitem">
+      <div class="newsmeta"><span class="newsver">v1.2</span><span class="newsdate">2026-12-02</span></div>
+      <div class="newstitle">新游戏上线 · 小猫咪的大冒险</div>
+      <ul class="newsul">
+        <li>【新增游戏】《小猫咪的大冒险 · 寻找黄金饭团与大白猫妈妈》正式摆进小游戏柜，支持方向键与滑动操作，成绩记在本机。</li>
+        <li>【莱顿逻辑馆 · 小猫斑马谜题】持续更新每日题库存档。</li>
+      </ul>
+    </article>
+    <article class="newsitem">
+      <div class="newsmeta"><span class="newsver">v1.1</span><span class="newsdate">2026-11-26</span></div>
+      <div class="newstitle">永动轮实验室日常（新版）更新至 v2.1</div>
+      <ul class="newsul">
+        <li>【永动轮实验室日常】升级至 v2.1：重做 5 步可翻页新手引导，新增「复制 Bug 诊断包」、记忆碎片升级树优化，并修复偶发吞点击与结夜边界问题。</li>
+        <li>【莱顿小游戏柜】保留旧版《永动轮实验室日常（旧版）》入口，方便喜欢纯粹放置体验的玩家。</li>
+      </ul>
+    </article>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var LATEST = "2026-12-02-1.3";
+  var SEEN_KEY = "leiden_cabinet_news_seen";
+  var btn = document.getElementById("newsBtn");
+  var dot = document.getElementById("newsDot");
+  var mask = document.getElementById("newsMask");
+  var closeBtn = document.getElementById("newsClose");
+
+  function readSeen() {
+    try { return localStorage.getItem(SEEN_KEY) || ""; } catch (e) { return LATEST; }
+  }
+  function writeSeen() {
+    try { localStorage.setItem(SEEN_KEY, LATEST); } catch (e) {}
+  }
+  function refreshDot() {
+    var seen = readSeen();
+    var fresh = LATEST && seen !== LATEST;
+    dot.style.display = fresh ? "inline-block" : "none";
+  }
+  function open() {
+    mask.classList.add("on");
+    writeSeen();
+    refreshDot();
+  }
+  function close() {
+    mask.classList.remove("on");
+  }
+
+  btn.addEventListener("click", open);
+  closeBtn.addEventListener("click", close);
+  mask.addEventListener("click", function (e) {
+    if (e.target === mask) close();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && mask.classList.contains("on")) close();
+  });
+
+  refreshDot();
+})();
+</script>
 </body>
 </html>
