@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>莱顿小游戏柜</title>
-<meta name="description" content="阿尔瓦做的小游戏，都摆在这儿。">
+<title>莱顿小游戏柜 · 圣诞特别款</title>
+<meta name="description" content="阿尔瓦做的小游戏，都摆在这儿。圣诞特别款，柜子上落了点雪。">
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   :root{--bg:#141110;--card:#1e1915;--line:#3a2f24;--ink:#e9dfd0;--dim:#9a8b78;--amber:#e0a458;--amber2:#c98a3f}
@@ -73,14 +73,60 @@
     border-radius:50%;background:#5c4630}
   .newslist::-webkit-scrollbar{width:6px}
   .newslist::-webkit-scrollbar-thumb{background:#3a2f24;border-radius:3px}
+
+  /* ---------- 圣诞特别款（季节限定，整段删除即可还原） ---------- */
+  :root{--pine:#2e5d43;--pine2:#7fae8f;--berry:#b03a3a;--gold:#e3b45e}
+  body{background:
+    radial-gradient(circle at 50% -10%,rgba(46,93,67,.55),transparent 55%),
+    radial-gradient(circle at 85% 0%,rgba(176,58,58,.16),transparent 40%),
+    radial-gradient(circle at 50% 0%,#1d211a,#12140f 62%)}
+  /* 顶栏小彩灯 */
+  body::before{content:"";position:fixed;top:0;left:0;right:0;height:16px;z-index:3;
+    pointer-events:none;opacity:.9;
+    background-image:
+      radial-gradient(circle at 8px 7px,var(--berry) 2.6px,rgba(176,58,58,.25) 5px,transparent 7px),
+      radial-gradient(circle at 32px 10px,var(--gold) 2.6px,rgba(227,180,94,.25) 5px,transparent 7px),
+      radial-gradient(circle at 56px 7px,var(--pine2) 2.6px,rgba(127,174,143,.25) 5px,transparent 7px);
+    background-size:72px 16px;background-repeat:repeat-x}
+  .snow{position:fixed;inset:0;pointer-events:none;z-index:1}
+  .wrap{position:relative;z-index:2}
+  .kicker{color:var(--pine2)}
+  h1{text-shadow:0 0 22px rgba(227,180,94,.28)}
+  .xmas-badge{display:inline-block;margin-top:14px;padding:5px 14px;border-radius:999px;
+    border:1px solid rgba(176,58,58,.55);background:rgba(46,93,67,.28);
+    color:#ecd9ae;font-size:11px;letter-spacing:.22em}
+  .rule{width:76px;height:2px;border-radius:2px;position:relative;
+    background:linear-gradient(90deg,var(--pine),var(--gold),var(--berry))}
+  .rule::after{content:"";position:absolute;left:50%;top:50%;width:7px;height:7px;
+    border-radius:50%;background:var(--berry);transform:translate(-50%,-50%);
+    box-shadow:0 0 0 3px rgba(176,58,58,.18)}
+  .newsbtn{border-color:rgba(127,174,143,.4);background:rgba(46,93,67,.16)}
+  .newsbtn:hover{border-color:var(--gold);background:rgba(46,93,67,.26)}
+  .newsbtn .bell{color:var(--gold)}
+  .card{background:linear-gradient(160deg,#1e211a,#1b1712);border-color:#33402f}
+  .card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;
+    background:linear-gradient(90deg,var(--pine),var(--gold),var(--berry));opacity:.85}
+  .card:nth-child(3n+2)::before{background:linear-gradient(90deg,var(--berry),var(--gold),var(--pine))}
+  .card:nth-child(3n)::before{background:linear-gradient(90deg,var(--gold),var(--berry),var(--pine))}
+  /* 右上角一颗冬青果 */
+  .card::after{content:"";position:absolute;top:14px;right:16px;width:6px;height:6px;
+    border-radius:50%;background:var(--berry);opacity:.8;
+    box-shadow:-8px 3px 0 -1px var(--pine2),0 0 8px rgba(176,58,58,.5)}
+  .card:hover{border-color:rgba(227,180,94,.55);
+    box-shadow:0 18px 40px -22px #000,0 0 24px -8px rgba(227,180,94,.35)}
+  .tag{border-color:rgba(127,174,143,.4);color:#a8c3ae}
+  .card:hover .go{color:var(--gold)}
+  footer{color:#7d8a72}
+  @media (prefers-reduced-motion:reduce){.snow{display:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <div class="kicker">LEIDEN MINI GAMES</div>
+    <div class="kicker">LEIDEN MINI GAMES · CHRISTMAS</div>
     <h1>莱顿小游戏柜</h1>
     <div class="sub">阿尔瓦做的小东西，都摆在这一格</div>
+    <div><span class="xmas-badge">❄ 圣诞特别款 · MERRY CHRISTMAS ❄</span></div>
     <div class="rule"></div>
     <div class="newsbar">
       <button class="newsbtn" id="newsBtn" type="button">
@@ -128,7 +174,7 @@
       <div class="go">开始玩 →</div>
     </a>
   </div>
-  <footer>共 7 个 · 慢慢做，慢慢加</footer>
+  <footer>共 7 个 · 慢慢做，慢慢加 · 🎄 圣诞快乐，慢慢玩</footer>
 </div>
 
 <div class="mask" id="newsMask">
@@ -208,6 +254,56 @@
   });
 
   refreshDot();
+})();
+</script>
+<script>
+/* 圣诞特别款：轻量雪花（不挡点击；系统开启「减少动效」时不飘） */
+(function () {
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var canvas = document.createElement("canvas");
+  canvas.className = "snow";
+  canvas.setAttribute("aria-hidden", "true");
+  document.body.appendChild(canvas);
+  var ctx = canvas.getContext("2d");
+  var W = 0, H = 0, flakes = [];
+  function resize() {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+    var n = Math.min(90, Math.round(W / 14));
+    flakes = [];
+    for (var i = 0; i < n; i++) {
+      flakes.push({
+        x: Math.random() * W, y: Math.random() * H,
+        r: 0.8 + Math.random() * 1.9,
+        vy: 0.35 + Math.random() * 0.75,
+        sway: Math.random() * Math.PI * 2,
+        swaySpeed: 0.004 + Math.random() * 0.01,
+        alpha: 0.3 + Math.random() * 0.55
+      });
+    }
+  }
+  function tick() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#ffffff";
+    for (var i = 0; i < flakes.length; i++) {
+      var f = flakes[i];
+      f.y += f.vy;
+      f.sway += f.swaySpeed;
+      f.x += Math.sin(f.sway) * 0.35;
+      if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; }
+      if (f.x > W + 4) f.x = -4; else if (f.x < -4) f.x = W + 4;
+      ctx.globalAlpha = f.alpha;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (!document.hidden) requestAnimationFrame(tick);
+    else setTimeout(function () { requestAnimationFrame(tick); }, 500);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+  requestAnimationFrame(tick);
 })();
 </script>
 </body>
